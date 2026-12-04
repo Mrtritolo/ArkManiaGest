@@ -25,6 +25,13 @@ EVENT_TYPES: dict[int, str] = {
     5: "Craft",
     6: "Struct Destroyed",
     7: "Death",
+    8: "Metal Struct Destroyed",
+    9: "Tek Struct Destroyed",
+    10: "Turret Destroyed",
+    11: "Thatch Struct Destroyed",
+    12: "Wood Struct Destroyed",
+    13: "Stone Struct Destroyed",
+    14: "Dino Death",
 }
 
 # Columns allowed as sort keys for list_scores — enforced server-side to
@@ -231,8 +238,9 @@ async def clear_leaderboard(
     """
     Wipe the leaderboard for a given server type (or all of them).
 
-    Truncates BOTH the aggregate score table (``ARKM_lb_scores``) and
-    the per-event log (``ARKM_lb_events``) for the matching ``server_type``,
+    Truncates the aggregate score tables (``ARKM_lb_scores`` and the
+    plugin's tribe totals ``ARKM_lb_tribe_scores``) and the per-event log
+    (``ARKM_lb_events``) for the matching ``server_type``,
     so the dashboard tiles + the recent-events widget go back to zero in
     lockstep.  Use cases:
 
@@ -257,6 +265,10 @@ async def clear_leaderboard(
     )
     events_res = await db.execute(
         text(f"DELETE FROM ARKM_lb_events {where_clause}"), params,
+    )
+    # The in-game tribe ranking reads these totals, not lb_scores.
+    await db.execute(
+        text(f"DELETE FROM ARKM_lb_tribe_scores {where_clause}"), params,
     )
     await db.commit()
 

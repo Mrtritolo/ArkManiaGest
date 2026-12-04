@@ -708,7 +708,7 @@ async def create_marketplace_tables() -> None:
             "  item_data     LONGBLOB     NOT NULL,"
             "  item_hash     CHAR(64)     NOT NULL UNIQUE,"
             "  price         BIGINT       NOT NULL DEFAULT 0,"
-            "  status        ENUM('draft','listed','sold','claimed') "
+            "  status        ENUM('draft','listed','sold','claimed','cancelled') "
             "                NOT NULL DEFAULT 'draft',"
             "  listed_at     TIMESTAMP    NULL,"
             "  sold_at       TIMESTAMP    NULL,"

@@ -39,6 +39,10 @@ class PlayerFull(BaseModel):
 
     last_login: Optional[datetime] = None
 
+    # ARKM_players.character_name: the one survivor name Login.BlockMultiCharacter
+    # accepts for this EOS on every map ('' / None = not registered yet).
+    registered_character: Optional[str] = None
+
 
 class PlayerListItem(BaseModel):
     """Compact player representation used in list / search results."""

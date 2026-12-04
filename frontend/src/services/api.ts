@@ -746,6 +746,10 @@ export const playersApi = {
       errors:          string[];
     }>(`/players/${eos_id}/character-files`, { timeout: LIFECYCLE_TIMEOUT }),
 
+  /** Clear the cluster character name Login.BlockMultiCharacter checks. */
+  resetRegisteredCharacter: (eos_id: string) =>
+    api.delete<{ eos_id: string; reset: boolean }>(`/players/${eos_id}/registered-character`),
+
   /**
    * Extend (or grant) the same timed permission group across a batch of
    * players in one call.  Server-side semantics:
@@ -1890,17 +1894,28 @@ export const arkRareDinosApi = {
 // ArkMania — Transfer Rules
 // ---------------------------------------------------------------------------
 
+/** One ServerRules.TypeRules entry: server types or '*', and a plugin level name. */
+export interface TransferTypeRule {
+  source: string;
+  dest:   string;
+  level:  string;
+}
+
+/** GET /arkmania/transfer-rules: the '*' rows of ServerRules.TypeRules + DefaultTransferLevel. */
+export interface TransferPolicy {
+  rules:         TransferTypeRule[];
+  default_level: string;
+  levels:        string[];
+  server_types:  string[];
+  /** Servers with their own override of these keys, which wins there. */
+  overridden_on: string[];
+}
+
 export const arkTransferRulesApi = {
-  list: () => api.get("/arkmania/transfer-rules"),
-  create: (data: {
-    source_server: string;
-    dest_server: string;
-    transfer_level: number;
-    notes?: string;
-  }) => api.post("/arkmania/transfer-rules", data),
-  update: (id: number, data: { transfer_level?: number; notes?: string }) =>
-    api.put(`/arkmania/transfer-rules/${id}`, data),
-  delete: (id: number) => api.delete(`/arkmania/transfer-rules/${id}`),
+  get: () => api.get<TransferPolicy>("/arkmania/transfer-rules"),
+  /** Replaces the whole policy. */
+  save: (data: { rules: TransferTypeRule[]; default_level: string }) =>
+    api.put<{ saved: boolean; rules: number }>("/arkmania/transfer-rules", data),
 };
 
 // ---------------------------------------------------------------------------
@@ -2704,7 +2719,7 @@ export const marketApi = {
   listForSale: (itemId: number, price: number) =>
     api.post<MarketMyItem>(`/market/list/${itemId}`, { price }),
 
-  /** Owner: cancel a listing (item returns via /market claim). */
+  /** Owner: cancel a listing (item returns via /compra). */
   cancel: (itemId: number) =>
     api.post<{ ok: boolean; item_id: number; hint: string }>(`/market/cancel/${itemId}`),
 

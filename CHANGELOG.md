@@ -7,6 +7,48 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.18.0] - 2026-12-04
+
+Alignment with the ARKM plugin suite 6.0.0.
+
+### Changed
+
+- **Transfer Rules edits what the plugin reads.** The page wrote
+  `ARKM_transfer_rules`, a table no plugin reads, so its rules never applied.
+  It now edits the global `ServerRules.TypeRules` and
+  `ServerRules.DefaultTransferLevel` keys of `ARKM_config`: rules by server
+  type (or any type), the default level, a note that the plugin reads them at
+  server start, and a warning for servers with their own override.
+- **Decay: "Cancel" on a pending purge works on every server.** It cancelled
+  one map's row only, while scheduling queues the tribe on all of them. The
+  dialog now says that a still-expired tribe is queued again by the next scan
+  (Extend saves it) and that the purge runs from "Run the purge" or from the
+  automatic purge when `Decay.AutoPurgeEnabled` is on.
+
+### Added
+
+- **Plugin config: per-server overrides can be removed.** In a server view
+  the editor lists the keys that override the global value, each with
+  "Back to global".
+- **Players: the cluster character name.** The detail panel shows the
+  survivor name `Login.BlockMultiCharacter` accepts for the player and can
+  clear it. The cluster-wide character wipe clears it too, so the new
+  survivor is not kicked.
+
+### Fixed
+
+- **Bans:** a new ban deactivates the player's other active bans and Unban
+  works per player, like the plugin; two active rows kept a player out after
+  an unban.
+- **Leaderboard wipe** also clears `ARKM_lb_tribe_scores`, the totals the
+  in-game tribe ranking reads; event types 8-14 get a label.
+- **Plugin config:** keys with a lowercase module prefix (`decay.*` next to
+  `Decay.*`) no longer make the module's save fail with 400, and an empty
+  `[]` / `{}` value gets the validated JSON editor.
+- **Market:** the hints name the real in-game commands (`/compra`, `/vendi`,
+  `/vendibox`) instead of `/market claim` and `/market upload`; the
+  marketplace contract doc is the plugin's current copy.
+
 ## [4.17.0] - 2026-11-02
 
 ### Added

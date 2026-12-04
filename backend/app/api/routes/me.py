@@ -411,6 +411,13 @@ _LB_EVENT_LABELS: dict[int, str] = {
     5: "Craft",
     6: "Struct Destroyed",
     7: "Death",
+    8: "Metal Struct Destroyed",
+    9: "Tek Struct Destroyed",
+    10: "Turret Destroyed",
+    11: "Thatch Struct Destroyed",
+    12: "Wood Struct Destroyed",
+    13: "Stone Struct Destroyed",
+    14: "Dino Death",
 }
 
 

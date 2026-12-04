@@ -132,6 +132,13 @@ async def create_ban(
             "DATE_ADD(:expire, INTERVAL "
             "TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) SECOND)"
         )
+    # Same as the plugin's BanManager: one active ban per player.  The
+    # plugin's check reads any active row, so an older one would outlive
+    # this ban's unban.
+    await db.execute(
+        text("UPDATE ARKM_bans SET is_active = 0 WHERE eos_id = :eos AND is_active = 1"),
+        {"eos": body.eos_id},
+    )
     await db.execute(
         text(
             "INSERT INTO ARKM_bans "
@@ -162,13 +169,17 @@ async def unban(
     Raises:
         HTTPException 404: Ban not found or already deactivated.
     """
+    # By player, not by row: any other active ban would keep the player out.
+    eos = (await db.execute(
+        text("SELECT eos_id FROM ARKM_bans WHERE id = :id"), {"id": ban_id},
+    )).scalar()
     result = await db.execute(
         text(
             "UPDATE ARKM_bans "
             "SET is_active = 0, unbanned_by = :by, unban_time = NOW() "
-            "WHERE id = :id AND is_active = 1"
+            "WHERE eos_id = :eos AND is_active = 1"
         ),
-        {"id": ban_id, "by": user["sub"]},
+        {"eos": eos, "by": user["sub"]},
     )
     # Transaction committed by get_plugin_db dependency on success.
     if result.rowcount == 0:

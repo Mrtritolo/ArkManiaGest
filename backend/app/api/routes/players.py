@@ -580,7 +580,7 @@ async def get_player(player_id: int, db: AsyncSession = Depends(get_plugin_db)):
 
     # Last logout from player history
     history_result = await db.execute(
-        text("SELECT last_logout FROM ARKM_players WHERE eos_id = :eos LIMIT 1"),
+        text("SELECT last_logout, character_name FROM ARKM_players WHERE eos_id = :eos LIMIT 1"),
         {"eos": player.EOS_Id},
     )
     history_row = history_result.fetchone()
@@ -632,6 +632,7 @@ async def get_player(player_id: int, db: AsyncSession = Depends(get_plugin_db)):
         tribe_name=tribe_name,
         tribe_id=tribe_id,
         last_login=last_login,
+        registered_character=(history_row[1] or None) if history_row else None,
     )
 
 
@@ -1549,6 +1550,16 @@ async def delete_character_files_for_eos(
     except Exception as exc:                                       # noqa: BLE001
         errors.append(f"DELETE Players row failed: {type(exc).__name__}: {exc}")
 
+    # The new survivor will have another name: with Login.BlockMultiCharacter
+    # on, the old registered name would kick it on every join.
+    try:
+        await db.execute(
+            text("UPDATE ARKM_players SET character_name = '' WHERE eos_id = :eos"),
+            {"eos": eos_clean},
+        )
+    except Exception as exc:                                       # noqa: BLE001
+        errors.append(f"Reset of ARKM_players.character_name failed: {type(exc).__name__}: {exc}")
+
     return {
         "eos_id":          eos_clean,
         "total_deleted":   len(deleted),
@@ -1556,6 +1567,24 @@ async def delete_character_files_for_eos(
         "db_row_removed":  db_row_removed,
         "errors":          errors,
     }
+
+
+@router.delete("/{eos_id}/registered-character", dependencies=[Depends(require_operator)])
+async def reset_registered_character(eos_id: str, db: AsyncSession = Depends(get_plugin_db)):
+    """
+    Clear ``ARKM_players.character_name`` for one EOS.
+
+    ARKM-Login (``Login.BlockMultiCharacter``) accepts one survivor name per
+    EOS on the whole cluster and kicks a survivor with another name; the next
+    login registers the name of the survivor the player joins with.
+    """
+    eos_clean = _clean_eos_id(eos_id)
+    res = await db.execute(
+        text("UPDATE ARKM_players SET character_name = '' WHERE eos_id = :eos"),
+        {"eos": eos_clean},
+    )
+    # Transaction committed by get_plugin_db dependency on success.
+    return {"eos_id": eos_clean, "reset": (res.rowcount or 0) > 0}
 
 
 @router.post("/sync-tribes", dependencies=[Depends(require_operator)])

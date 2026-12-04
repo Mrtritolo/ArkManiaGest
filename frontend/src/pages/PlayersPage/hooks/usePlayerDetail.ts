@@ -17,7 +17,7 @@ import type { ConfirmOptions, ToastApi } from "../../../components/ui";
 import type { PlayerFull } from "../../../types";
 import { parseFixedGroups, parseTimedPerms, serializeTimedPerms, type TimedPerm } from "../playersUtils";
 
-export type SaveKey = "points" | "fixed" | "timed";
+export type SaveKey = "points" | "fixed" | "timed" | "character";
 
 /**
  * Neither stored column is canonical: `PermissionGroups` defaults to
@@ -215,6 +215,26 @@ export function usePlayerDetail({ canOperate, toast, confirm, loadPlayers, loadS
     }
   }
 
+  async function handleResetCharacter() {
+    if (!selectedPlayer) return;
+    const { id, eos_id, registered_character } = selectedPlayer;
+    const ok = await confirm({
+      title: t("players.detail.resetCharacterTitle"),
+      description: t("players.detail.resetCharacterConfirm", { name: registered_character }),
+      confirmLabel: t("players.detail.resetCharacterAction"),
+    });
+    if (!ok) return;
+    try {
+      await pending.run("character", async () => {
+        await playersApi.resetRegisteredCharacter(eos_id);
+        toast.success(t("players.messages.characterReset"));
+        setSelectedPlayer(prev => (prev?.id === id ? { ...prev, registered_character: null } : prev));
+      });
+    } catch (err) {
+      toast.error(extractError(err, t("players.errors.generic")));
+    }
+  }
+
   return {
     selectedPlayer,
     detailLoading,
@@ -237,6 +257,7 @@ export function usePlayerDetail({ canOperate, toast, confirm, loadPlayers, loadS
     handleSavePermissions,
     handleTimedPermChange,
     handleSaveTimedPermissions,
+    handleResetCharacter,
   };
 }
 

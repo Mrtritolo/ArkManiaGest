@@ -266,6 +266,8 @@ export interface PlayerFull {
   tribe_name: string | null;
   tribe_id: number | null;
   last_login: string | null;
+  /** ARKM_players.character_name, checked by Login.BlockMultiCharacter. */
+  registered_character?: string | null;
 }
 
 export interface PlayersStats {

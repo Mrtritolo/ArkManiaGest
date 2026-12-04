@@ -6,7 +6,7 @@
  * state lives in page-level hooks and openDetail resets what must be reset).
  */
 import { useTranslation } from "react-i18next";
-import { Calendar, CreditCard, Home, Skull, X, ShieldOff } from "lucide-react";
+import { Calendar, CreditCard, Home, RotateCcw, Skull, UserCheck, X, ShieldOff } from "lucide-react";
 import { Avatar, Card, CopyButton, IconButton, Spinner } from "../../../components/ui";
 import { fmtLocaleDateTime } from "../../../utils/format";
 import type { PermissionGroupItem, PlayerFull } from "../../../types";
@@ -95,6 +95,25 @@ export function PlayerDetailPanel({
             <Calendar size={14} strokeWidth={1.75} aria-hidden="true" /> {t("players.table.login")}
           </dt>
           <dd>{fmtLocaleDateTime(player.last_login, "--")}</dd>
+          {player.registered_character && (
+            <>
+              <dt>
+                <UserCheck size={14} strokeWidth={1.75} aria-hidden="true" /> {t("players.detail.registeredCharacter")}
+              </dt>
+              <dd className="l-cluster">
+                {player.registered_character}
+                {canOperate && (
+                  <IconButton
+                    size="sm"
+                    icon={RotateCcw}
+                    label={t("players.detail.resetCharacterTooltip")}
+                    loading={detail.isSaving("character")}
+                    onClick={() => void detail.handleResetCharacter()}
+                  />
+                )}
+              </dd>
+            </>
+          )}
           <dt>
             <CreditCard size={14} strokeWidth={1.75} aria-hidden="true" /> {t("players.detail.spentLabel")}
           </dt>

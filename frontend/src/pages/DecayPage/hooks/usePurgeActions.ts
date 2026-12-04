@@ -119,17 +119,16 @@ export function usePurgeActions({ loadData, setError }: Args) {
       description: t('decay.confirmCancel', {
         id: p.targeting_team,
         name: p.tribe_name || t('decay.unknownTribe'),
-        server: p.server_name || p.server_key.split('_')[0],
       }),
       confirmLabel: t('decay.cancelAction'),
     })
     if (!ok) return
     setError('')
     try {
-      // Pass the specific server_key so we only cancel ONE row at a
-      // time (the per-row button maps to the per-row entry).
+      // Every server: the panel schedules on all of them, so cancelling one
+      // row left the tribe queued on the other maps.
       const res = await acting.run(p.targeting_team, () =>
-        arkDecayApi.cancelPurge(p.targeting_team, p.server_key))
+        arkDecayApi.cancelPurge(p.targeting_team))
       if (!res) return
       toast.success(t('decay.cancelDone', {
         id: p.targeting_team,

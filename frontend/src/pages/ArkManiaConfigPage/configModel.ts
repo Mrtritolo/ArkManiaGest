@@ -125,7 +125,7 @@ export function detectEditorType(key: string, value: string): EditorType {
 
   if (key.endsWith('MapDisplayNames') && value.startsWith('{')) return 'key_value'
 
-  if ((value.startsWith('[') || value.startsWith('{')) && value.length > 2) {
+  if (value.startsWith('[') || value.startsWith('{')) {
     try { JSON.parse(value); return 'json' } catch { /* not JSON */ }
   }
 

@@ -838,8 +838,8 @@
       "daysValue": "{{d}}g",
       "truncated": "Mostrate le prime {{shown}} tribù, in ordine di scadenza. Usa i filtri o la ricerca per trovare le altre."
     },
-    "scheduleTitle": "Aggiungi questa tribù in ARKM_decay_pending; il prossimo sweep del plugin la distruggerà.",
-    "confirmSchedule": "Programmare la distruzione della tribù #{{id}} ({{name}}) su tutti i server?\n\nIl pannello prepara solo la richiesta; il prossimo sweep periodico del plugin distrugge strutture e dino della tribù. Usa 'Annulla' dal tab Pending per revocare prima dello sweep.",
+    "scheduleTitle": "Aggiungi questa tribù in ARKM_decay_pending; la prossima purge del plugin la distruggerà.",
+    "confirmSchedule": "Programmare la distruzione della tribù #{{id}} ({{name}}) su tutti i server?\n\nIl pannello prepara solo la richiesta. Il plugin distrugge strutture e dino della tribù alla prossima purge: 'Esegui la purge' da qui, oppure la purge automatica oraria se Decay.AutoPurgeEnabled è attivo. Se un membro della tribù entra in gioco, la tribù esce dalla coda. Usa 'Annulla' dal tab Pending per revocare prima della purge.",
     "scheduleDone": "Tribù #{{id}} programmata su {{rows}}/{{total}} server.",
     "scheduleFailed": "Programmazione purge fallita.",
     "purgeNowButton": "Ora",
@@ -857,7 +857,7 @@
     "cancelButton": "Annulla",
     "cancelling": "…",
     "cancelTitle": "Rimuovi questa tribù dalla coda pending (il timer di decay continua)",
-    "confirmCancel": "Annullare la purge pending per la tribù #{{id}} ({{name}}) su {{server}}?\n\nLa riga in ARKM_decay_pending viene rimossa; la tribù resta in ARKM_tribe_decay e il timer continua normalmente.",
+    "confirmCancel": "Annullare la purge pending per la tribù #{{id}} ({{name}}) su tutti i server?\n\nLe righe in ARKM_decay_pending vengono rimosse, ma il timer di decay non cambia: se la tribù è ancora scaduta, la prossima scansione la rimette in coda. Per salvarla, concedile altri giorni con 'Proroga' nel tab Tribù.",
     "cancelDone": "Entry pending per la tribù #{{id}} rimossa ({{rows}} righe).",
     "cancelFailed": "Impossibile annullare la purge pending.",
     "pending": {
@@ -1170,7 +1170,7 @@
   },
   "transferRules": {
     "heading": "Regole transfer",
-    "subtitle": "Regole di trasferimento tra server — {{count}} configurate",
+    "subtitle": "Regole di trasferimento per tipo di server — {{count}} configurate",
     "newButton": "Nuova regola",
     "levels": {
       "full": {
@@ -1203,28 +1203,24 @@
       "destLabel": "Destinazione",
       "levelLabel": "Livello",
       "selectPlaceholder": "Seleziona…",
-      "notesPlaceholder": "Note opzionali…",
       "create": "Crea",
       "cancel": "Annulla",
-      "notesLabel": "Nota",
       "creating": "Creazione in corso...",
       "createFailed": "Impossibile creare la regola.",
-      "errorSameServer": "Scegli una destinazione diversa dall'origine.",
-      "errorRequired": "Scegli un server."
+      "errorDuplicate": "Esiste già una regola per questa coppia: cambiane il livello nella lista.",
+      "errorRequired": "Scegli un tipo di server."
     },
     "loading": "Caricamento…",
     "empty": {
       "title": "Nessuna regola configurata",
-      "hint": "Il livello default (dalla config globale) si applica a tutti i trasferimenti"
+      "hint": "Il livello predefinito si applica a tutti i trasferimenti"
     },
     "table": {
       "source": "Sorgente",
       "dest": "Destinazione",
       "level": "Livello",
-      "notes": "Note",
       "actions": "Azioni"
     },
-    "notesPlaceholder": "Note…",
     "tooltip": {
       "save": "Salva",
       "cancel": "Annulla",
@@ -1238,7 +1234,13 @@
     "confirmDeletePair": "I trasferimenti da {{source}} a {{dest}} tornano al comportamento predefinito.",
     "confirmDeleteAction": "Elimina la regola",
     "deleteFailed": "Impossibile eliminare la regola.",
-    "updateFailed": "Impossibile salvare la regola."
+    "updateFailed": "Impossibile salvare la regola.",
+    "anyType": "Qualsiasi tipo",
+    "restartNote": "Le regole confrontano il tipo di server delle due mappe (impostato nella lista server); vince la regola più specifica. Il plugin le legge all'avvio del server, quindi una modifica vale su ogni mappa dal suo prossimo riavvio.",
+    "overriddenOn": "Questi server hanno un proprio override di ServerRules, che lì vince su questa pagina: {{servers}}. Rimuovilo nell'editor config dei plugin con 'Torna al globale'.",
+    "defaultTitle": "Livello predefinito",
+    "defaultHint": "Vale per ogni coppia di tipi di server senza una regola.",
+    "defaultSaved": "Livello predefinito salvato"
   },
   "players": {
     "heading": "Giocatori",
@@ -1315,7 +1317,12 @@
       "wipeTooltip": "Elimina personaggio cluster-wide (.arkprofile)",
       "closeTooltip": "Chiudi il pannello del giocatore",
       "copyEos": "Copia l'EOS ID",
-      "loadingTitle": "Giocatore"
+      "loadingTitle": "Giocatore",
+      "registeredCharacter": "Personaggio cluster:",
+      "resetCharacterTooltip": "Azzera il nome del personaggio registrato",
+      "resetCharacterTitle": "Azzera il personaggio registrato",
+      "resetCharacterConfirm": "Azzerare il nome personaggio del cluster {{name}}? Con Login.BlockMultiCharacter attivo, un survivor con un altro nome viene buttato fuori; il prossimo accesso registra il survivor con cui il giocatore entra.",
+      "resetCharacterAction": "Azzera"
     },
     "ban": {
       "sectionTitle": "Banna giocatore",
@@ -1453,6 +1460,7 @@
       "successOverwritten": "Personaggio copiato in {{map}} (sovrascritto, backup creato)"
     },
     "messages": {
+      "characterReset": "Personaggio registrato azzerato",
       "pointsSet": "Punti impostati a {{value}}",
       "pointsChangedPositive": "+{{amount}} punti (totale: {{total}})",
       "pointsChangedNegative": "{{amount}} punti (totale: {{total}})",
@@ -1584,6 +1592,14 @@
     "badges": {
       "ovr": "OVR",
       "mod": "MOD"
+    },
+    "overrides": {
+      "title": "{{count}} chiavi su questo server sovrascrivono il valore globale",
+      "reset": "Torna al globale",
+      "resetTitle": "Rimuovi l'override",
+      "resetConfirm": "Rimuovere l'override di {{key}} su questo server? Il server torna al valore globale al prossimo reload della config.",
+      "resetDone": "Override di {{key}} rimosso.",
+      "resetFailed": "Impossibile rimuovere l'override."
     },
     "empty": {
       "noResults": "Nessun risultato",
@@ -3039,10 +3055,10 @@
       "savePrices": "Impossibile salvare i prezzi.",
       "import": "Importazione da ArkShop non riuscita."
     },
-    "bought": "Acquistato! Nuovo saldo: {{b}}. Usa /market claim in-game per ritirarlo.",
+    "bought": "Acquistato! Nuovo saldo: {{b}}. Usa /compra in-game per ritirarlo.",
     "listed": "Item pubblicato sul mercato.",
-    "confirmCancel": "Annullare il listing?  L'item tornerà a te via /market claim in-game.",
-    "cancelled": "Annullato. Usa /market claim in-game per recuperarlo.",
+    "confirmCancel": "Annullare il listing?  L'item tornerà a te via /compra in-game.",
+    "cancelled": "Annullato. Usa /compra in-game per recuperarlo.",
     "title": "Mercato giocatori",
     "subtitle": "Compra, vendi e gestisci i tuoi item ARK.",
     "tab": {
@@ -3064,7 +3080,7 @@
     "loading": "Caricamento…",
     "empty": "Nessun item in vendita.",
     "totalCount": "{{n}} item disponibili",
-    "noMine": "Non hai item nel mercato.  Usa /market upload in-game per inserirne uno.",
+    "noMine": "Non hai item nel mercato.  Usa /vendi o /vendibox in-game per inserirne uno.",
     "col": {
       "item": "Item",
       "role": "Ruolo",
@@ -3076,7 +3092,7 @@
     },
     "publish": "Pubblica",
     "cancel": "Annulla",
-    "useClaim": "Usa /market claim in-game",
+    "useClaim": "Usa /compra in-game",
     "noHistory": "Nessuna transazione.",
     "bought2": "comprato",
     "sold": "venduto",

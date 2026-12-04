@@ -48,6 +48,8 @@ export function useArkManiaConfig(urlModule: string | undefined, navigate: Navig
   const [discardSeq, setDiscardSeq] = useState(0)
   // Only the latest loadModuleConfig call may apply its result.
   const moduleSeq = useRef(0)
+  // The override being dropped, so only its button spins.
+  const [resettingKey, setResettingKey] = useState('')
 
   // Loaded on mount and by Retry only: this used to re-run on every sidebar
   // click (the click changes the URL), and a late response could switch back
@@ -186,6 +188,26 @@ export function useArkManiaConfig(urlModule: string | undefined, navigate: Navig
     } finally { setSaving(false) }
   }
 
+  async function handleResetOverride(key: string) {
+    if (selectedServer === '*' || resettingKey) return
+    // The reload below drops unsaved edits, like a server switch.
+    if (!(await confirmDiscard())) return
+    const ok = await confirm({
+      title: t('arkmaniaConfig.overrides.resetTitle'),
+      description: t('arkmaniaConfig.overrides.resetConfirm', { key }),
+      confirmLabel: t('arkmaniaConfig.overrides.reset'),
+    })
+    if (!ok) return
+    setResettingKey(key)
+    try {
+      await arkmaniaApi.deleteConfigOverride(key, selectedServer)
+      toast.success(t('arkmaniaConfig.overrides.resetDone', { key }))
+      await loadModuleConfig()
+    } catch (err) {
+      toast.error(extractError(err, t('arkmaniaConfig.overrides.resetFailed')))
+    } finally { setResettingKey('') }
+  }
+
   function handleExportJSON() {
     const data: Record<string, Record<string, { value: string; description: string }>> = {}
     items.forEach(item => {
@@ -222,9 +244,9 @@ export function useArkManiaConfig(urlModule: string | undefined, navigate: Navig
     modules, activeModule, items, editedValues, servers, selectedServer,
     loading, moduleLoading, saving, error: moduleError || bootError, dismissError,
     searchQuery, setSearchQuery,
-    permGroups, duplicateKeys, discardSeq, hasChanges, invalidJsonKeys,
+    permGroups, duplicateKeys, discardSeq, hasChanges, invalidJsonKeys, resettingKey,
     handleTabClick, handleServerChange, handleValueChange, handleDuplicatesChange,
-    handleDiscard, handleSave, handleExportJSON, retry,
+    handleDiscard, handleSave, handleExportJSON, handleResetOverride, retry,
   }
 }
 

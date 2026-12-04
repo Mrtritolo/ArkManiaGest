@@ -1,6 +1,6 @@
 /**
  * MyItemsTab -- what the player owns on the market: drafts waiting for a
- * price, live listings, and items bought that still need /market claim.
+ * price, live listings, and items bought that still need /compra.
  */
 import { useTranslation } from "react-i18next";
 import {

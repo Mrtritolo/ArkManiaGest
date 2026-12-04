@@ -1,18 +1,27 @@
 """
-api/routes/ARKM_transfer_rules.py — Server-to-server transfer rule management.
+api/routes/arkmania_transfer_rules.py — cluster transfer policy.
 
-Reads from and writes to the ``ARKM_transfer_rules`` table.
+ARKM-TransferManager reads two ``ARKM_config`` keys (``server_key='*'``)
+when a server starts:
 
-Transfer levels:
-    0 = full               — character, inventory, and dinos
-    1 = survivor_inventory — character and inventory only
-    2 = survivor_only      — character only
-    3 = blocked            — transfer denied
+    ServerRules.TypeRules             JSON list of
+                                      {"From": "PvE", "To": "PvP", "Level": "survivor_only"}
+    ServerRules.DefaultTransferLevel  level for pairs no rule matches
+
+``From`` / ``To`` are ``ARKM_servers.server_type`` values (compared exactly)
+or ``"*"`` for any type; the most specific rule wins.  Levels:
+
+    full               — character, inventory and dinos
+    survivor_inventory — character and inventory
+    survivor_only      — character only (the inventory is stripped)
+    blocked            — transfer denied
+
+The old ``ARKM_transfer_rules`` table (per server pair) is read by no plugin.
 """
-from typing import Optional
+import json
 
 from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
@@ -21,166 +30,100 @@ from app.db.session import get_plugin_db
 
 router = APIRouter()
 
-# ── Level definitions ──────────────────────────────────────────────────────────
-TRANSFER_LEVELS: dict[int, str] = {
-    0: "full",
-    1: "survivor_inventory",
-    2: "survivor_only",
-    3: "blocked",
-}
-TRANSFER_LEVEL_NAMES: dict[str, int] = {v: k for k, v in TRANSFER_LEVELS.items()}
+LEVELS: tuple[str, ...] = ("full", "survivor_inventory", "survivor_only", "blocked")
+RULES_KEY = "ServerRules.TypeRules"
+DEFAULT_KEY = "ServerRules.DefaultTransferLevel"
 
 
-# ── Schemas ────────────────────────────────────────────────────────────────────
-
-class TransferRuleCreate(BaseModel):
-    """Fields required to create a new transfer rule."""
-    source_server:  str
-    dest_server:    str
-    transfer_level: int   # 0–3; see module docstring
-    notes:          Optional[str] = None
+class TypeRule(BaseModel):
+    """One rule: transfers from a server type to another one get ``level``."""
+    source: str = Field(min_length=1, max_length=20)
+    dest:   str = Field(min_length=1, max_length=20)
+    level:  str
 
 
-class TransferRuleUpdate(BaseModel):
-    """Fields that can be updated on an existing transfer rule (all optional)."""
-    transfer_level: Optional[int] = None
-    notes:          Optional[str] = None
+class TransferPolicy(BaseModel):
+    """The whole policy: every save rewrites both config keys."""
+    rules:         list[TypeRule]
+    default_level: str
 
-
-# ── Helpers ────────────────────────────────────────────────────────────────────
-
-def _row_to_rule(r) -> dict:
-    """Convert a raw database row tuple to a serialisable rule dict."""
-    return {
-        "id":                  r[0],
-        "source_server":       r[1],
-        "dest_server":         r[2],
-        "transfer_level":      r[3],
-        "transfer_level_name": TRANSFER_LEVELS.get(r[3], "unknown"),
-        "notes":               r[4],
-    }
-
-
-# ── Endpoints ─────────────────────────────────────────────────────────────────
 
 # NOTE: routes use "" (no trailing slash) to be consistent with
 # redirect_slashes=False set in main.py.
 
 @router.get("")
-async def list_transfer_rules(db: AsyncSession = Depends(get_plugin_db)):
-    """Return all transfer rules ordered by source → destination server."""
-    result = await db.execute(
+async def get_policy(db: AsyncSession = Depends(get_plugin_db)):
+    """Return the global rules, the default level, the known server types and
+    the servers whose own override of these keys wins over the global one."""
+    keys = {"r": RULES_KEY, "d": DEFAULT_KEY}
+    rows = dict((await db.execute(
         text(
-            "SELECT id, source_server, dest_server, transfer_level, notes "
-            "FROM ARKM_transfer_rules ORDER BY source_server, dest_server"
-        )
-    )
-    rules = [_row_to_rule(r) for r in result.fetchall()]
-    return {"rules": rules, "levels": TRANSFER_LEVELS}
+            "SELECT config_key, config_value FROM ARKM_config "
+            "WHERE server_key = '*' AND config_key IN (:r, :d)"
+        ),
+        keys,
+    )).fetchall())
+
+    # Same tolerance as the plugin: an unparseable value means no rules.
+    try:
+        raw = json.loads(rows.get(RULES_KEY) or "[]")
+    except ValueError:
+        raw = []
+    rules = [
+        {"source": r.get("From", "*"), "dest": r.get("To", "*"), "level": r.get("Level", "full")}
+        for r in (raw if isinstance(raw, list) else [])
+        if isinstance(r, dict)
+    ]
+
+    types = [r[0] for r in (await db.execute(text(
+        "SELECT DISTINCT server_type FROM ARKM_servers "
+        "WHERE server_type <> '' ORDER BY server_type"
+    ))).fetchall()]
+
+    overridden_on = [r[0] for r in (await db.execute(
+        text(
+            "SELECT DISTINCT server_key FROM ARKM_config "
+            "WHERE server_key <> '*' AND config_key IN (:r, :d) ORDER BY server_key"
+        ),
+        keys,
+    )).fetchall()]
+
+    return {
+        "rules":         rules,
+        "default_level": rows.get(DEFAULT_KEY) or "full",
+        "levels":        list(LEVELS),
+        "server_types":  types,
+        "overridden_on": overridden_on,
+    }
 
 
-@router.post("", dependencies=[Depends(require_operator)])
-async def create_rule(body: TransferRuleCreate, db: AsyncSession = Depends(get_plugin_db)):
+@router.put("", dependencies=[Depends(require_operator)])
+async def save_policy(body: TransferPolicy, db: AsyncSession = Depends(get_plugin_db)):
     """
-    Create a new transfer rule.
+    Replace the global rules and default level.
 
     Raises:
-        HTTPException 400: Invalid transfer level (must be 0–3).
-        HTTPException 409: A rule for this source/destination pair already exists.
+        HTTPException 400: Unknown level, or the same source/destination pair twice.
     """
-    if body.transfer_level not in TRANSFER_LEVELS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"transfer_level must be 0–3, received {body.transfer_level}",
-        )
+    if body.default_level not in LEVELS:
+        raise HTTPException(status_code=400, detail=f"Unknown level '{body.default_level}'")
+    seen: set[tuple[str, str]] = set()
+    for r in body.rules:
+        if r.level not in LEVELS:
+            raise HTTPException(status_code=400, detail=f"Unknown level '{r.level}'")
+        # The plugin takes the first match, so a second rule would be dead.
+        if (r.source, r.dest) in seen:
+            raise HTTPException(status_code=400, detail=f"Duplicate rule {r.source} -> {r.dest}")
+        seen.add((r.source, r.dest))
 
-    try:
+    rules_json = json.dumps([{"From": r.source, "To": r.dest, "Level": r.level} for r in body.rules])
+    for key, value in ((RULES_KEY, rules_json), (DEFAULT_KEY, body.default_level)):
         await db.execute(
             text(
-                "INSERT INTO ARKM_transfer_rules "
-                "(source_server, dest_server, transfer_level, notes) "
-                "VALUES (:src, :dst, :lv, :notes)"
+                "INSERT INTO ARKM_config (server_key, config_key, config_value) "
+                "VALUES ('*', :k, :v) ON DUPLICATE KEY UPDATE config_value = :v"
             ),
-            {
-                "src":   body.source_server,
-                "dst":   body.dest_server,
-                "lv":    body.transfer_level,
-                "notes": body.notes,
-            },
+            {"k": key, "v": value},
         )
-        # Transaction committed by get_plugin_db dependency on success.
-    except Exception as exc:
-        if "Duplicate" in str(exc):
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    f"Rule {body.source_server} → {body.dest_server} already exists"
-                ),
-            )
-        raise
-
-    return {"created": True}
-
-
-@router.put("/{rule_id}", dependencies=[Depends(require_operator)])
-async def update_rule(
-    rule_id: int,
-    body: TransferRuleUpdate,
-    db: AsyncSession = Depends(get_plugin_db),
-):
-    """
-    Update an existing transfer rule.
-
-    Raises:
-        HTTPException 400: No fields to update, or invalid transfer level.
-        HTTPException 404: Rule not found.
-    """
-    set_clauses: list[str] = []
-    params: dict = {"rid": rule_id}
-
-    if body.transfer_level is not None:
-        if body.transfer_level not in TRANSFER_LEVELS:
-            raise HTTPException(
-                status_code=400,
-                detail="transfer_level must be 0–3",
-            )
-        set_clauses.append("transfer_level = :lv")
-        params["lv"] = body.transfer_level
-
-    if body.notes is not None:
-        set_clauses.append("notes = :notes")
-        params["notes"] = body.notes
-
-    if not set_clauses:
-        raise HTTPException(status_code=400, detail="No fields to update")
-
-    result = await db.execute(
-        text(
-            f"UPDATE ARKM_transfer_rules "
-            f"SET {', '.join(set_clauses)} WHERE id = :rid"
-        ),
-        params,
-    )
     # Transaction committed by get_plugin_db dependency on success.
-
-    if result.rowcount == 0:
-        raise HTTPException(status_code=404, detail="Rule not found")
-    return {"updated": True, "id": rule_id}
-
-
-@router.delete("/{rule_id}", dependencies=[Depends(require_operator)])
-async def delete_rule(rule_id: int, db: AsyncSession = Depends(get_plugin_db)):
-    """
-    Delete a transfer rule.
-
-    Raises:
-        HTTPException 404: Rule not found.
-    """
-    result = await db.execute(
-        text("DELETE FROM ARKM_transfer_rules WHERE id = :rid"),
-        {"rid": rule_id},
-    )
-    # Transaction committed by get_plugin_db dependency on success.
-    if result.rowcount == 0:
-        raise HTTPException(status_code=404, detail="Rule not found")
-    return {"deleted": True, "id": rule_id}
+    return {"saved": True, "rules": len(body.rules)}

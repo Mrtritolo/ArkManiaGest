@@ -1,15 +1,18 @@
 /**
- * TransferRulesPage — Transfer rule management (ARKM_transfer_rules).
+ * TransferRulesPage — cluster transfer policy (ARKM_config ServerRules.*).
  *
- * One rule per source/destination pair, with a transfer level from "full"
- * to "blocked". Rules are edited in place: the level select and the note
- * input replace the cells of the row being edited, Enter saves and Escape
- * cancels. Every write is require_operator server side, so viewers see the
- * table without the create/edit/delete controls.
+ * ARKM-TransferManager matches every transfer on the server types of the two
+ * maps (ARKM_servers.server_type): the most specific rule wins, and a pair
+ * with no rule gets the default level. The plugin reads both keys when a
+ * server starts, so a change applies after that map's next restart.
+ *
+ * Every change rewrites the whole policy (PUT is require_operator server
+ * side); viewers see it read-only. The level select replaces the cell of the
+ * row being edited, Enter saves and Escape cancels.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { arkTransferRulesApi, arkmaniaApi } from '../services/api'
+import { arkTransferRulesApi, type TransferPolicy, type TransferTypeRule } from '../services/api'
 import { extractError } from '../utils/errors'
 import type { AuthUser } from '../types'
 import {
@@ -18,33 +21,27 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import {
-  Alert, Badge, Button, Card, EmptyState, Field, IconButton, Input, PageHeader,
+  Alert, Badge, Button, Card, EmptyState, Field, IconButton, PageHeader,
   Select, Spinner, StatTile, Table, TableMessageRow, useConfirm, useToast,
   type BadgeTone,
 } from '../components/ui'
 import { usePending } from '../hooks/usePending'
 
-interface TransferRule {
-  id: number; source_server: string; dest_server: string
-  transfer_level: number; transfer_level_name: string; notes: string | null
-}
-
-interface ServerItem {
-  server_key: string; display_name: string; map_name: string
-  is_online: boolean
-}
-
 /**
  * Levels are a severity ramp, not a category: allowed -> blocked. Each one
  * carries its own icon and its written label, so the tone is never the only
- * thing telling them apart.
+ * thing telling them apart. `value` is the string the plugin parses.
  */
-const TRANSFER_LEVEL_META: { value: number; tone: BadgeTone; icon: LucideIcon; tkey: string }[] = [
-  { value: 0, tone: 'success', icon: ShieldCheck, tkey: 'full' },
-  { value: 1, tone: 'info', icon: Shield, tkey: 'survivorInv' },
-  { value: 2, tone: 'warning', icon: ShieldAlert, tkey: 'survivorOnly' },
-  { value: 3, tone: 'danger', icon: ShieldBan, tkey: 'blocked' },
+const TRANSFER_LEVEL_META: { value: string; tone: BadgeTone; icon: LucideIcon; tkey: string }[] = [
+  { value: 'full', tone: 'success', icon: ShieldCheck, tkey: 'full' },
+  { value: 'survivor_inventory', tone: 'info', icon: Shield, tkey: 'survivorInv' },
+  { value: 'survivor_only', tone: 'warning', icon: ShieldAlert, tkey: 'survivorOnly' },
+  { value: 'blocked', tone: 'danger', icon: ShieldBan, tkey: 'blocked' },
 ]
+
+const EMPTY_POLICY: TransferPolicy = {
+  rules: [], default_level: 'full', levels: [], server_types: [], overridden_on: [],
+}
 
 interface Props {
   currentUser?: AuthUser | null
@@ -54,8 +51,9 @@ export default function TransferRulesPage({ currentUser }: Props) {
   const { t } = useTranslation()
   const toast = useToast()
   const confirm = useConfirm()
-  // Creating, editing and deleting rules are require_operator server side.
+  // Saving the policy is require_operator server side.
   const canOperate = currentUser?.role === 'admin' || currentUser?.role === 'operator'
+  // Keyed by row index; -1 is the default-level select.
   const pending = usePending<number>()
 
   const TRANSFER_LEVELS = useMemo(() => TRANSFER_LEVEL_META.map(m => ({
@@ -64,32 +62,28 @@ export default function TransferRulesPage({ currentUser }: Props) {
     desc: t(`transferRules.levels.${m.tkey}.desc`),
   })), [t])
 
-  const [rules, setRules] = useState<TransferRule[]>([])
-  const [servers, setServers] = useState<ServerItem[]>([])
+  const [policy, setPolicy] = useState<TransferPolicy>(EMPTY_POLICY)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [showAdd, setShowAdd] = useState(false)
   const [addError, setAddError] = useState('')
   // Per-picker rejections: the form is noValidate, so nothing else stops an
-  // empty or self-referencing rule before the POST.
+  // empty or duplicate rule before the PUT.
   const [addFieldErrors, setAddFieldErrors] = useState<{ source?: string; dest?: string }>({})
   const [adding, setAdding] = useState(false)
   const sourceRef = useRef<HTMLSelectElement>(null)
   const destRef = useRef<HTMLSelectElement>(null)
-  const [editingId, setEditingId] = useState<number | null>(null)
-  const [editLevel, setEditLevel] = useState(0)
-  const [editNotes, setEditNotes] = useState('')
-  const [newRule, setNewRule] = useState({ source_server: '', dest_server: '', transfer_level: 3, notes: '' })
+  const [editingIndex, setEditingIndex] = useState<number | null>(null)
+  const [editLevel, setEditLevel] = useState('full')
+  const [newRule, setNewRule] = useState<TransferTypeRule>({ source: '', dest: '', level: 'blocked' })
+
+  const rules = policy.rules
 
   async function loadData() {
     setLoading(true)
     try {
-      const [rulesRes, serversRes] = await Promise.all([
-        arkTransferRulesApi.list(),
-        arkmaniaApi.listServers(),
-      ])
-      setRules(rulesRes.data.rules)
-      setServers(serversRes.data.servers)
+      const res = await arkTransferRulesApi.get()
+      setPolicy(res.data)
       setLoadError('')
     } catch (e: unknown) {
       setLoadError(extractError(e, t('transferRules.loadFailed')))
@@ -98,32 +92,32 @@ export default function TransferRulesPage({ currentUser }: Props) {
 
   useEffect(() => { loadData() }, [])
 
-  const serverOptions = [
-    { value: 'PvP', label: t('transferRules.serverTypePrefix', { type: 'PvP' }) },
-    { value: 'PvE', label: t('transferRules.serverTypePrefix', { type: 'PvE' }) },
-    ...servers.map(s => ({ value: s.server_key, label: s.display_name })),
-  ]
-
-  function resolveServerName(key: string): string {
-    if (key === 'PvP' || key === 'PvE') return t('transferRules.serverTypePrefix', { type: key })
-    const s = servers.find(sv => sv.server_key === key)
-    return s?.display_name || key.split('_')[0]
+  /** Rewrites both keys; the caller shows its own toast. */
+  async function savePolicy(nextRules: TransferTypeRule[], defaultLevel: string) {
+    await arkTransferRulesApi.save({ rules: nextRules, default_level: defaultLevel })
+    await loadData()
   }
 
-  function getLevelInfo(level: number) {
-    return TRANSFER_LEVELS.find(l => l.value === level) || TRANSFER_LEVELS[3]
+  // '*' first, then every type a server uses or a rule names.
+  const typeOptions = [...new Set(['*', ...policy.server_types, ...rules.flatMap(r => [r.source, r.dest])])]
+
+  function typeLabel(type: string): string {
+    return type === '*' ? t('transferRules.anyType') : t('transferRules.serverTypePrefix', { type })
+  }
+
+  function getLevelInfo(level: string) {
+    return TRANSFER_LEVELS.find(l => l.value === level) || TRANSFER_LEVELS[0]
   }
 
   async function handleAdd(e: FormEvent) {
     e.preventDefault()
-    // Both pickers are required and a rule from a server to itself can never
-    // fire, but the backend validates only transfer_level: it would store a
-    // '' -> '' row and answer {created: true}. Reject both here.
     const errors: { source?: string; dest?: string } = {}
-    if (!newRule.source_server) errors.source = t('transferRules.form.errorRequired')
-    if (!newRule.dest_server) errors.dest = t('transferRules.form.errorRequired')
-    if (!errors.source && !errors.dest && newRule.source_server === newRule.dest_server) {
-      errors.dest = t('transferRules.form.errorSameServer')
+    if (!newRule.source) errors.source = t('transferRules.form.errorRequired')
+    if (!newRule.dest) errors.dest = t('transferRules.form.errorRequired')
+    // The plugin takes the first matching rule, so a second one would be dead.
+    if (!errors.source && !errors.dest
+        && rules.some(r => r.source === newRule.source && r.dest === newRule.dest)) {
+      errors.dest = t('transferRules.form.errorDuplicate')
     }
     setAddFieldErrors(errors)
     if (errors.source) { sourceRef.current?.focus(); return }
@@ -131,17 +125,11 @@ export default function TransferRulesPage({ currentUser }: Props) {
     setAddError('')
     setAdding(true)
     try {
-      await arkTransferRulesApi.create({
-        source_server: newRule.source_server,
-        dest_server: newRule.dest_server,
-        transfer_level: newRule.transfer_level,
-        notes: newRule.notes || undefined,
-      })
+      await savePolicy([...rules, newRule], policy.default_level)
       setShowAdd(false)
-      setNewRule({ source_server: '', dest_server: '', transfer_level: 3, notes: '' })
+      setNewRule({ source: '', dest: '', level: 'blocked' })
       setAddFieldErrors({})
       toast.success(t('transferRules.success.created'))
-      await loadData()
     } catch (e: unknown) {
       setAddError(extractError(e, t('transferRules.form.createFailed')))
     } finally {
@@ -149,56 +137,62 @@ export default function TransferRulesPage({ currentUser }: Props) {
     }
   }
 
-  function startEdit(rule: TransferRule) {
-    setEditingId(rule.id)
-    setEditLevel(rule.transfer_level)
-    setEditNotes(rule.notes || '')
+  function startEdit(index: number) {
+    setEditingIndex(index)
+    setEditLevel(rules[index].level)
   }
 
   async function saveEdit() {
-    if (editingId == null) return
-    const id = editingId
+    if (editingIndex == null) return
+    const index = editingIndex
     try {
-      // Always send notes: an empty string is how a note gets cleared
-      // (the backend skips the column only when notes is omitted).
-      await pending.run(id, () => arkTransferRulesApi.update(id, { transfer_level: editLevel, notes: editNotes }))
-      setEditingId(null)
+      await pending.run(index, () => savePolicy(
+        rules.map((r, i) => (i === index ? { ...r, level: editLevel } : r)), policy.default_level))
+      setEditingIndex(null)
       toast.success(t('transferRules.success.updated'))
-      await loadData()
     } catch (e: unknown) {
       toast.error(extractError(e, t('transferRules.updateFailed')))
     }
   }
 
-  async function handleDelete(rule: TransferRule) {
+  async function handleDelete(index: number) {
+    const rule = rules[index]
     const ok = await confirm({
       title: t('transferRules.confirmDelete'),
       description: t('transferRules.confirmDeletePair', {
-        source: resolveServerName(rule.source_server),
-        dest: resolveServerName(rule.dest_server),
+        source: typeLabel(rule.source),
+        dest: typeLabel(rule.dest),
       }),
       confirmLabel: t('transferRules.confirmDeleteAction'),
       tone: 'danger',
     })
     if (!ok) return
     try {
-      await pending.run(rule.id, () => arkTransferRulesApi.delete(rule.id))
+      await pending.run(index, () => savePolicy(rules.filter((_, i) => i !== index), policy.default_level))
       toast.success(t('transferRules.success.deleted'))
-      await loadData()
     } catch (e: unknown) {
       toast.error(extractError(e, t('transferRules.deleteFailed')))
+    }
+  }
+
+  async function handleDefaultChange(level: string) {
+    try {
+      await pending.run(-1, () => savePolicy(rules, level))
+      toast.success(t('transferRules.defaultSaved'))
+    } catch (e: unknown) {
+      toast.error(extractError(e, t('transferRules.updateFailed')))
     }
   }
 
   /** Enter commits the inline edit, Escape abandons it. */
   function onEditKeyDown(e: KeyboardEvent<HTMLElement>) {
     if (e.key === 'Enter') { e.preventDefault(); void saveEdit() }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditingId(null) }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditingIndex(null) }
   }
 
   const levelCounts = TRANSFER_LEVELS.map(l => ({
     ...l,
-    count: rules.filter(r => r.transfer_level === l.value).length,
+    count: rules.filter(r => r.level === l.value).length,
   }))
 
   return (
@@ -235,11 +229,33 @@ export default function TransferRulesPage({ currentUser }: Props) {
         </Alert>
       )}
 
+      <Alert tone="info">{t('transferRules.restartNote')}</Alert>
+
+      {policy.overridden_on.length > 0 && (
+        <Alert tone="warning">
+          {t('transferRules.overriddenOn', { servers: policy.overridden_on.join(', ') })}
+        </Alert>
+      )}
+
       <div className="l-grid--stats">
         {levelCounts.map(l => (
           <StatTile key={l.value} label={l.label} value={l.count} icon={l.icon} meta={l.desc} loading={loading} />
         ))}
       </div>
+
+      <Card title={t('transferRules.defaultTitle')}>
+        <Field label={t('transferRules.form.levelLabel')} hint={t('transferRules.defaultHint')}>
+          <Select
+            value={policy.default_level}
+            disabled={!canOperate || loading || pending.isPending(-1)}
+            onChange={e => void handleDefaultChange(e.target.value)}
+          >
+            {TRANSFER_LEVELS.map(l => (
+              <option key={l.value} value={l.value}>{l.label} — {l.desc}</option>
+            ))}
+          </Select>
+        </Field>
+      </Card>
 
       {showAdd && canOperate && (
         <Card title={t('transferRules.form.heading')} icon={Plus}>
@@ -250,46 +266,39 @@ export default function TransferRulesPage({ currentUser }: Props) {
                 <Select
                   ref={sourceRef}
                   required
-                  value={newRule.source_server}
+                  value={newRule.source}
                   onChange={e => {
-                    setNewRule({ ...newRule, source_server: e.target.value })
+                    setNewRule({ ...newRule, source: e.target.value })
                     setAddFieldErrors({})
                   }}
                 >
                   <option value="">{t('transferRules.form.selectPlaceholder')}</option>
-                  {serverOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  {typeOptions.map(o => <option key={o} value={o}>{typeLabel(o)}</option>)}
                 </Select>
               </Field>
               <Field label={t('transferRules.form.destLabel')} error={addFieldErrors.dest} required>
                 <Select
                   ref={destRef}
                   required
-                  value={newRule.dest_server}
+                  value={newRule.dest}
                   onChange={e => {
-                    setNewRule({ ...newRule, dest_server: e.target.value })
+                    setNewRule({ ...newRule, dest: e.target.value })
                     setAddFieldErrors({})
                   }}
                 >
                   <option value="">{t('transferRules.form.selectPlaceholder')}</option>
-                  {serverOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  {typeOptions.map(o => <option key={o} value={o}>{typeLabel(o)}</option>)}
                 </Select>
               </Field>
               <Field label={t('transferRules.form.levelLabel')}>
                 <Select
-                  value={newRule.transfer_level}
-                  onChange={e => setNewRule({ ...newRule, transfer_level: Number(e.target.value) })}
+                  value={newRule.level}
+                  onChange={e => setNewRule({ ...newRule, level: e.target.value })}
                 >
                   {TRANSFER_LEVELS.map(l => (
                     <option key={l.value} value={l.value}>{l.label} — {l.desc}</option>
                   ))}
                 </Select>
-              </Field>
-              <Field label={t('transferRules.form.notesLabel')} className="u-span-full">
-                <Input
-                  placeholder={t('transferRules.form.notesPlaceholder')}
-                  value={newRule.notes}
-                  onChange={e => setNewRule({ ...newRule, notes: e.target.value })}
-                />
               </Field>
             </div>
             <div className="l-cluster l-cluster--end">
@@ -305,37 +314,37 @@ export default function TransferRulesPage({ currentUser }: Props) {
       )}
 
       <Card title={t('transferRules.listTitle')} flush>
-        <Table label={t('transferRules.listTitle')} minWidth={880}>
+        <Table label={t('transferRules.listTitle')} minWidth={720}>
           <thead>
             <tr>
               <th scope="col">{t('transferRules.table.source')}</th>
               <th scope="col">{t('transferRules.table.dest')}</th>
               <th scope="col">{t('transferRules.table.level')}</th>
-              <th scope="col">{t('transferRules.table.notes')}</th>
               <th scope="col" className="u-text-end">{t('transferRules.table.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <TableMessageRow colSpan={5}><Spinner block label={t('transferRules.loading')} /></TableMessageRow>
+              <TableMessageRow colSpan={4}><Spinner block label={t('transferRules.loading')} /></TableMessageRow>
             ) : rules.length === 0 ? (
-              <TableMessageRow colSpan={5}>
+              <TableMessageRow colSpan={4}>
                 <EmptyState
                   icon={ArrowRightLeft}
                   title={t('transferRules.empty.title')}
                   description={t('transferRules.empty.hint')}
                 />
               </TableMessageRow>
-            ) : rules.map(rule => {
-              const isEditing = editingId === rule.id
-              const lvl = getLevelInfo(rule.transfer_level)
+            ) : rules.map((rule, index) => {
+              const isEditing = editingIndex === index
+              const lvl = getLevelInfo(rule.level)
+              const pair = { source: typeLabel(rule.source), dest: typeLabel(rule.dest) }
               return (
-                <tr key={rule.id}>
-                  <td>{resolveServerName(rule.source_server)}</td>
+                <tr key={`${rule.source}->${rule.dest}`}>
+                  <td>{pair.source}</td>
                   <td>
                     <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" className="u-muted" />
                     {' '}
-                    {resolveServerName(rule.dest_server)}
+                    {pair.dest}
                   </td>
                   <td>
                     {isEditing ? (
@@ -343,27 +352,13 @@ export default function TransferRulesPage({ currentUser }: Props) {
                         size="sm"
                         aria-label={t('transferRules.table.level')}
                         value={editLevel}
-                        onChange={e => setEditLevel(Number(e.target.value))}
+                        onChange={e => setEditLevel(e.target.value)}
                         onKeyDown={onEditKeyDown}
                       >
                         {TRANSFER_LEVELS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
                       </Select>
                     ) : (
                       <Badge tone={lvl.tone} icon={lvl.icon}>{lvl.label}</Badge>
-                    )}
-                  </td>
-                  <td className="ui-cell-wrap">
-                    {isEditing ? (
-                      <Input
-                        size="sm"
-                        aria-label={t('transferRules.table.notes')}
-                        value={editNotes}
-                        onChange={e => setEditNotes(e.target.value)}
-                        onKeyDown={onEditKeyDown}
-                        placeholder={t('transferRules.notesPlaceholder')}
-                      />
-                    ) : (
-                      rule.notes || <span className="u-muted">—</span>
                     )}
                   </td>
                   <td>
@@ -374,14 +369,14 @@ export default function TransferRulesPage({ currentUser }: Props) {
                             size="sm"
                             icon={Save}
                             label={t('transferRules.tooltip.save')}
-                            loading={pending.isPending(rule.id)}
+                            loading={pending.isPending(index)}
                             onClick={saveEdit}
                           />
                           <IconButton
                             size="sm"
                             icon={X}
                             label={t('transferRules.tooltip.cancel')}
-                            onClick={() => setEditingId(null)}
+                            onClick={() => setEditingIndex(null)}
                           />
                         </>
                       ) : canOperate ? (
@@ -389,23 +384,17 @@ export default function TransferRulesPage({ currentUser }: Props) {
                           <IconButton
                             size="sm"
                             icon={Edit2}
-                            label={t('transferRules.tooltip.editPair', {
-                              source: resolveServerName(rule.source_server),
-                              dest: resolveServerName(rule.dest_server),
-                            })}
-                            disabled={editingId !== null}
-                            onClick={() => startEdit(rule)}
+                            label={t('transferRules.tooltip.editPair', pair)}
+                            disabled={editingIndex !== null}
+                            onClick={() => startEdit(index)}
                           />
                           <IconButton
                             size="sm"
                             icon={Trash2}
                             tone="danger"
-                            label={t('transferRules.tooltip.deletePair', {
-                              source: resolveServerName(rule.source_server),
-                              dest: resolveServerName(rule.dest_server),
-                            })}
-                            loading={pending.isPending(rule.id)}
-                            onClick={() => handleDelete(rule)}
+                            label={t('transferRules.tooltip.deletePair', pair)}
+                            loading={pending.isPending(index)}
+                            onClick={() => handleDelete(index)}
                           />
                         </>
                       ) : null}

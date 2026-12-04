@@ -838,8 +838,8 @@
       "daysValue": "{{d}}d",
       "truncated": "Showing the first {{shown}} tribes, soonest expiry first. Use the filters or search to find the rest."
     },
-    "scheduleTitle": "Queue this tribe in ARKM_decay_pending; the next plugin purge sweep destroys it.",
-    "confirmSchedule": "Schedule tribe #{{id}} ({{name}}) for destruction on every server?\n\nThe panel only stages the request; the plugin's next periodic sweep destroys all of the tribe's structures and dinos. Use 'Cancel' from the Pending tab to revert before the sweep runs.",
+    "scheduleTitle": "Queue this tribe in ARKM_decay_pending; the next plugin purge destroys it.",
+    "confirmSchedule": "Schedule tribe #{{id}} ({{name}}) for destruction on every server?\n\nThe panel only stages the request. The plugin destroys all of the tribe's structures and dinos at the next purge: 'Run the purge' here, or the hourly automatic purge when Decay.AutoPurgeEnabled is on. A tribe member coming online removes the tribe from the queue. Use 'Cancel' from the Pending tab to revert before the purge runs.",
     "scheduleDone": "Tribe #{{id}} scheduled on {{rows}}/{{total}} servers.",
     "scheduleFailed": "Could not schedule the purge.",
     "purgeNowButton": "Now",
@@ -857,7 +857,7 @@
     "cancelButton": "Cancel",
     "cancelling": "…",
     "cancelTitle": "Remove this tribe from the pending purge queue (the decay timer keeps ticking)",
-    "confirmCancel": "Cancel pending purge for tribe #{{id}} ({{name}}) on {{server}}?\n\nThe row in ARKM_decay_pending is removed; the tribe stays in ARKM_tribe_decay and the regular decay timer continues.",
+    "confirmCancel": "Cancel the pending purge for tribe #{{id}} ({{name}}) on every server?\n\nThe rows in ARKM_decay_pending are removed, but the decay timer does not change: if the tribe is still expired, the next decay scan queues it again. To save the tribe, give it more days with 'Extend' in the Tribes tab.",
     "cancelDone": "Pending entry for tribe #{{id}} removed ({{rows}} row(s)).",
     "cancelFailed": "Could not cancel the pending purge.",
     "pending": {
@@ -1170,7 +1170,7 @@
   },
   "transferRules": {
     "heading": "Transfer Rules",
-    "subtitle": "Server-to-server transfer rules — {{count}} configured",
+    "subtitle": "Transfer rules by server type — {{count}} configured",
     "newButton": "New Rule",
     "levels": {
       "full": {
@@ -1203,28 +1203,24 @@
       "destLabel": "Destination",
       "levelLabel": "Level",
       "selectPlaceholder": "Select…",
-      "notesPlaceholder": "Optional notes…",
       "create": "Create",
       "cancel": "Cancel",
-      "notesLabel": "Note",
       "creating": "Creating...",
       "createFailed": "The rule could not be created.",
-      "errorSameServer": "Pick a destination different from the source.",
-      "errorRequired": "Pick a server."
+      "errorDuplicate": "A rule for this pair already exists: change its level in the list.",
+      "errorRequired": "Pick a server type."
     },
     "loading": "Loading…",
     "empty": {
       "title": "No rules configured",
-      "hint": "The default level (from the global config) applies to all transfers"
+      "hint": "The default level applies to every transfer"
     },
     "table": {
       "source": "Source",
       "dest": "Destination",
       "level": "Level",
-      "notes": "Notes",
       "actions": "Actions"
     },
-    "notesPlaceholder": "Notes…",
     "tooltip": {
       "save": "Save",
       "cancel": "Cancel",
@@ -1238,7 +1234,13 @@
     "confirmDeletePair": "Transfers from {{source}} to {{dest}} go back to the default behaviour.",
     "confirmDeleteAction": "Delete the rule",
     "deleteFailed": "The rule could not be deleted.",
-    "updateFailed": "The rule could not be saved."
+    "updateFailed": "The rule could not be saved.",
+    "anyType": "Any type",
+    "restartNote": "Rules match the server type of the two maps (set in the server list); the most specific rule wins. The plugin reads them when a server starts, so a change applies to each map after its next restart.",
+    "overriddenOn": "These servers have their own ServerRules override, which wins over this page there: {{servers}}. Remove it in the plugin config editor with 'Back to global'.",
+    "defaultTitle": "Default level",
+    "defaultHint": "Used for every pair of server types that no rule matches.",
+    "defaultSaved": "Default level saved"
   },
   "players": {
     "heading": "Players",
@@ -1315,7 +1317,12 @@
       "wipeTooltip": "Delete character cluster-wide (.arkprofile)",
       "closeTooltip": "Close the player panel",
       "copyEos": "Copy the EOS ID",
-      "loadingTitle": "Player"
+      "loadingTitle": "Player",
+      "registeredCharacter": "Cluster character:",
+      "resetCharacterTooltip": "Clear the registered character name",
+      "resetCharacterTitle": "Clear the registered character",
+      "resetCharacterConfirm": "Clear the cluster character name {{name}}? With Login.BlockMultiCharacter on, a survivor with another name is kicked; the next login registers the survivor the player joins with.",
+      "resetCharacterAction": "Clear it"
     },
     "ban": {
       "sectionTitle": "Ban Player",
@@ -1453,6 +1460,7 @@
       "successOverwritten": "Character copied to {{map}} (overwritten, backup created)"
     },
     "messages": {
+      "characterReset": "Registered character cleared",
       "pointsSet": "Points set to {{value}}",
       "pointsChangedPositive": "+{{amount}} points (total: {{total}})",
       "pointsChangedNegative": "{{amount}} points (total: {{total}})",
@@ -1584,6 +1592,14 @@
     "badges": {
       "ovr": "OVR",
       "mod": "MOD"
+    },
+    "overrides": {
+      "title": "{{count}} key(s) on this server override the global value",
+      "reset": "Back to global",
+      "resetTitle": "Remove the override",
+      "resetConfirm": "Remove the override of {{key}} on this server? The server goes back to the global value at its next config reload.",
+      "resetDone": "Override of {{key}} removed.",
+      "resetFailed": "Could not remove the override."
     },
     "empty": {
       "noResults": "No results",
@@ -3039,10 +3055,10 @@
       "savePrices": "Could not save the prices.",
       "import": "Import from ArkShop failed."
     },
-    "bought": "Purchased! New balance: {{b}}. Use /market claim in-game to collect it.",
+    "bought": "Purchased! New balance: {{b}}. Use /compra in-game to collect it.",
     "listed": "Item listed on the market.",
-    "confirmCancel": "Cancel the listing?  The item will return to you via /market claim in-game.",
-    "cancelled": "Cancelled. Use /market claim in-game to get it back.",
+    "confirmCancel": "Cancel the listing?  The item will return to you via /compra in-game.",
+    "cancelled": "Cancelled. Use /compra in-game to get it back.",
     "title": "Player market",
     "subtitle": "Buy, sell and manage your ARK items.",
     "tab": {
@@ -3064,7 +3080,7 @@
     "loading": "Loading…",
     "empty": "No items for sale.",
     "totalCount": "{{n}} items available",
-    "noMine": "You have no items on the market.  Use /market upload in-game to add one.",
+    "noMine": "You have no items on the market.  Use /vendi or /vendibox in-game to add one.",
     "col": {
       "item": "Item",
       "role": "Role",
@@ -3076,7 +3092,7 @@
     },
     "publish": "Publish",
     "cancel": "Cancel",
-    "useClaim": "Use /market claim in-game",
+    "useClaim": "Use /compra in-game",
     "noHistory": "No transactions.",
     "bought2": "bought",
     "sold": "sold",

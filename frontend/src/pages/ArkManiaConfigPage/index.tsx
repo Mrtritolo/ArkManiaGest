@@ -38,6 +38,9 @@ export default function ArkManiaConfigPage({ currentUser }: Props) {
   const visibleCount = groups.reduce((sum, [, groupItems]) => sum + groupItems.length, 0)
   const activeLabel = state.modules.find(m => m.prefix === state.activeModule)?.label
   const editCount = Object.keys(state.editedValues).length
+  // Override rows win over the global value on that server; the plugins
+  // read them, so they must be visible and removable here.
+  const overridden = state.selectedServer === '*' ? [] : state.items.filter(i => i.is_overridden)
 
   const saveBlockedReason = !canOperate
     ? t('arkmaniaConfig.readOnlyRole')
@@ -95,6 +98,28 @@ export default function ArkManiaConfigPage({ currentUser }: Props) {
             />
           }
         >
+          {!state.moduleLoading && overridden.length > 0 && (
+            <Alert tone="warning" title={t('arkmaniaConfig.overrides.title', { count: overridden.length })}>
+              <div className="l-stack l-stack--sm">
+                {overridden.map(item => (
+                  <div key={item.config_key} className="l-cluster">
+                    <span className="u-mono u-text-sm">{item.short_key}</span>
+                    {canOperate && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={RotateCcw}
+                        loading={state.resettingKey === item.config_key}
+                        onClick={() => void state.handleResetOverride(item.config_key)}
+                      >
+                        {t('arkmaniaConfig.overrides.reset')}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Alert>
+          )}
           {state.moduleLoading ? (
             <Spinner block label={t('arkmaniaConfig.loadingModule')} />
           ) : groups.length === 0 ? (

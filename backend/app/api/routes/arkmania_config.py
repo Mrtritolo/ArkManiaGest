@@ -121,13 +121,20 @@ async def list_modules(db: AsyncSession = Depends(get_plugin_db)):
             "WHERE server_key = '*' ORDER BY config_key"
         )
     )
+    # The plugin lowercases keys (shared/ConfigDB), so Decay.* and decay.*
+    # are one module: group case-insensitively, keep the known spelling.
     module_counts: dict[str, int] = {}
+    spelling: dict[str, str] = {}
     for (key,) in result.fetchall():
         prefix = key.split(".")[0] if "." in key else key
-        module_counts[prefix] = module_counts.get(prefix, 0) + 1
+        low = prefix.lower()
+        if low not in spelling or prefix in KNOWN_MODULES:
+            spelling[low] = prefix
+        module_counts[low] = module_counts.get(low, 0) + 1
 
     modules = []
-    for prefix, count in sorted(module_counts.items()):
+    for low, count in sorted(module_counts.items(), key=lambda kv: spelling[kv[0]]):
+        prefix = spelling[low]
         meta = KNOWN_MODULES.get(prefix, {"icon": "Settings", "label": prefix})
         modules.append({
             "prefix":    prefix,
@@ -184,13 +191,14 @@ async def get_module_config(
 
     items = []
     short_prefix = module + "."
+    short_low = short_prefix.lower()
 
     # Merge: per-server override wins over global
     for key, g in globals_.items():
         ov = overrides.get(key)
         items.append({
             "config_key":     key,
-            "short_key":      key[len(short_prefix):] if key.startswith(short_prefix) else key,
+            "short_key":      key[len(short_prefix):] if key.lower().startswith(short_low) else key,
             "value":          ov["value"] if ov else g["value"],
             "global_value":   g["value"],
             "description":    g["description"] or "",
@@ -203,7 +211,7 @@ async def get_module_config(
         if key not in globals_:
             items.append({
                 "config_key":     key,
-                "short_key":      key[len(short_prefix):] if key.startswith(short_prefix) else key,
+                "short_key":      key[len(short_prefix):] if key.lower().startswith(short_low) else key,
                 "value":          ov["value"],
                 "global_value":   None,
                 "description":    ov["description"] or "",
@@ -236,7 +244,7 @@ async def update_module_config(
     """
     updated = 0
     for item in body.items:
-        if not item.config_key.startswith(module + "."):
+        if not item.config_key.lower().startswith(module.lower() + "."):
             raise HTTPException(
                 status_code=400,
                 detail=f"Key '{item.config_key}' does not belong to module '{module}'",

@@ -1,8 +1,8 @@
 """
 api/routes/market.py — ArkMania Marketplace HTTP surface (Phase 8).
 
-The C++ plugin owns INSERTs into ARKM_market_items (`/market upload`)
-and the final UPDATE-to-claimed (`/market claim`).  The panel owns
+The C++ plugin owns INSERTs into ARKM_market_items (`/vendi`, `/vendibox`)
+and the final UPDATE-to-claimed (`/compra`).  The panel owns
 EVERYTHING ELSE: list price, cancel, buy, wallet operations,
 transactions, audit.
 
@@ -640,7 +640,7 @@ async def cancel_listing(
     """
     Owner withdraws a draft/listed item.  Implemented as 'sold to self':
     set buyer_eos_id = owner_eos_id + status='sold' so the plugin's
-    /market claim flow returns the item to its original owner.
+    /compra flow returns the item to its original owner.
     """
     row = (await plugin_db.execute(
         text("SELECT owner_eos_id, owner_name, status "
@@ -666,7 +666,7 @@ async def cancel_listing(
     await _audit(plugin_db, actor_eos=player.eos_id, action="cancel",
                  item_id=item_id, detail="owner withdrawal -- queued for self-claim")
     return {"ok": True, "item_id": item_id,
-            "hint": "Use /market claim in-game to retrieve the item."}
+            "hint": "Use /compra in-game to retrieve the item."}
 
 
 # ── Purchase (atomic) ───────────────────────────────────────────────────────
