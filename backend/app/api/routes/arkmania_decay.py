@@ -37,6 +37,22 @@ router = APIRouter()
 # of truth -- if the plugin ever renames it (`ARKM.DM.PurgeAll`, etc.),
 # updating here covers both /run-purge and /purge-tribe.
 _RCON_PURGE_CMD = "ARKM.DM.Purge"
+# Start of the plugin's reply when the purge stopped on a DB error before
+# destroying anything (DecayManager 6.0.0+). The RCON call itself succeeds,
+# so without reading the reply the panel would report it as done.
+_PURGE_ABORTED = "Purge abortita"
+
+
+def _purge_summary(results: list[dict]) -> dict:
+    """Per-instance counters; an aborted purge is neither ok nor delivered-failed."""
+    aborted = sum(1 for r in results if r.get("aborted"))
+    return {
+        "instances_total":   len(results),
+        "instances_ok":      sum(1 for r in results
+                                 if r.get("status") == "success" and not r.get("aborted")),
+        "instances_failed":  sum(1 for r in results if r.get("status") in ("failed", "skipped")),
+        "instances_aborted": aborted,
+    }
 
 
 async def _dispatch_purge_to_instances(
@@ -89,6 +105,7 @@ async def _dispatch_purge_to_instances(
                 "instance_id":   inst["id"],
                 "instance_name": inst["name"],
                 "status":        r.status,        # "success" | "failed"
+                "aborted":       _PURGE_ABORTED in (r.stdout or ""),
                 "exit_code":     r.exit_code,
                 "duration_ms":   r.duration_ms,
                 "stdout_tail":   (r.stdout or "")[-2000:],
@@ -538,14 +555,7 @@ async def run_dm_purge(
         instance_id_filter=instance_id,
         user=user,
     )
-    summary_ok     = sum(1 for r in results if r.get("status") == "success")
-    summary_failed = sum(1 for r in results if r.get("status") in ("failed", "skipped"))
-    return {
-        "instances_total":  len(results),
-        "instances_ok":     summary_ok,
-        "instances_failed": summary_failed,
-        "results":          results,
-    }
+    return {**_purge_summary(results), "results": results}
 
 
 @router.post("/purge-tribe/{targeting_team}", dependencies=[Depends(require_admin)])
@@ -621,16 +631,12 @@ async def purge_single_tribe(
 
     # Phase 2: RCON sweep on every live ARK instance.
     rcon_results = await _dispatch_purge_to_instances(panel_db, user=user)
-    summary_ok     = sum(1 for r in rcon_results if r.get("status") == "success")
-    summary_failed = sum(1 for r in rcon_results if r.get("status") in ("failed", "skipped"))
 
     return {
         "targeting_team":  targeting_team,
         "scheduled_on":    server_keys,
         "rows_inserted":   inserted,
-        "instances_total":  len(rcon_results),
-        "instances_ok":     summary_ok,
-        "instances_failed": summary_failed,
+        **_purge_summary(rcon_results),
         "results":         rcon_results,
     }
 
@@ -856,7 +862,11 @@ async def purge_one_instance(
     the cluster-wide fan-out of ``/run-purge``. Destructive: review the
     pending list, with its last-login column, before calling this.
     """
-    return await _rcon_to_instance(panel_db, data.instance_id, "ARKM.DM.Purge", user)
+    res = await _rcon_to_instance(panel_db, data.instance_id, _RCON_PURGE_CMD, user)
+    if _PURGE_ABORTED in res["reply"]:
+        # Shown as an error by the map command bar, not as a green reply.
+        res["status"], res["stderr"] = "failed", res["reply"]
+    return res
 
 
 @router.post("/reload", dependencies=[Depends(require_admin)])

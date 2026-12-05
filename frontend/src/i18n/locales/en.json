@@ -854,6 +854,7 @@
     "confirmRunPurge": "Run ARKM.DM.Purge on every active ARK instance NOW?\n\nThis triggers the plugin's purge sweep on each contacted server: every tribe currently listed in ARKM_decay_pending gets its structures + dinos destroyed.\n\nThis cannot be undone.",
     "runPurgeDone": "DM.Purge dispatched: {{ok}}/{{total}} instances OK, {{failed}} failed.",
     "runPurgeFailed": "DM.Purge dispatch failed.",
+    "purgeAborted": "DM.Purge aborted on {{n}}/{{total}} instance(s): database error in the plugin, nothing was destroyed there. The tribes stay pending: try again later.",
     "cancelButton": "Cancel",
     "cancelling": "…",
     "cancelTitle": "Remove this tribe from the pending purge queue (the decay timer keeps ticking)",
@@ -3028,6 +3029,8 @@
       "priceRequired": "Enter a valid price.",
       "list": "Listing failed.",
       "cancel": "Cancellation failed.",
+      "loadQueue": "Failed to load the order queue.",
+      "refund": "Refund failed.",
       "codes": {
         "FORGE_NOT_SUPPORTED": "The egg/embryo shop is not active yet: the game servers need ARKM-Marketplace 7.5.0 or later.",
         "SHOP_DISABLED": "This shop is disabled.",
@@ -3042,6 +3045,8 @@
         "INSUFFICIENT_FUNDS": "Not enough points.",
         "NOTHING_TO_DELIVER": "This entry has nothing to deliver.",
         "ORDER_FAILED": "The order could not be queued. No points were charged: try again.",
+        "ORDER_NOT_PENDING": "This order is no longer waiting: it was collected or refunded meanwhile.",
+        "NO_SHOP_ACCOUNT": "The player has no ArkShop account: no points to give back.",
         "ITEM_NOT_AVAILABLE": "This item is no longer available.",
         "INVALID_STATE": "Not allowed in the item's current state.",
         "NOT_OWNER": "Only the owner can do this.",
@@ -3069,7 +3074,8 @@
       "genes": "GeneShop",
       "orders": "My purchases",
       "forge": "Eggs & Embryos",
-      "prices": "Prices"
+      "prices": "Prices",
+      "queue": "Order queue"
     },
     "searchPh": "Search by blueprint…",
     "sort": {
@@ -3215,6 +3221,19 @@
       "embryoPriceFor": "Embryo price for {{name}}",
       "embryoOnFor": "Sell {{name}} as an embryo",
       "removeSpeciesNamed": "Remove {{name}} from the list"
+    },
+    "queue": {
+      "hint": "Server shop purchases of every player still to collect with /ritiro. Failed deliveries first.",
+      "readOnly": "Read-only: refunds need the operator role.",
+      "empty": "No orders waiting.",
+      "refund": "Refund",
+      "confirmTitle": "Refund this order?",
+      "confirm": "{{item}} for {{name}}: the order is cancelled and {{n}} points go back to the player.",
+      "refunded": "Refunded {{n}} points to {{name}}.",
+      "col": {
+        "player": "Player",
+        "attempts": "Failed attempts"
+      }
     },
     "buyModal": {
       "title": "Confirm purchase",

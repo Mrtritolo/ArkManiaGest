@@ -5,15 +5,15 @@
  *   - standalone (a Discord-only player): own <main>, player density.
  *   - embedded (admin sidebar route): a block inside the admin shell.
  *
- * Eight sections, all Tabs: the player-to-player market (browse, my items,
+ * Nine sections, all Tabs: the player-to-player market (browse, my items,
  * history), the server shop (catalogue, GeneShop, egg/embryo forge, my
- * purchases) and the operator price desk. The two halves share the page and
+ * purchases) and, for panel users, the price desk and the order queue. The two halves share the page and
  * the wallet and nothing else -- see useMarketplace / useWebShop.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Coins, Dna, Egg, History, Inbox, Package, RotateCw, Search, Store,
+  ClipboardList, Coins, Dna, Egg, History, Inbox, Package, RotateCw, Search, Store,
 } from "lucide-react";
 import {
   Alert, Button, Tabs, useConfirm, useToast, type TabItem,
@@ -25,6 +25,7 @@ import { useMarketplace } from "./hooks/useMarketplace";
 import { useWebShop } from "./hooks/useWebShop";
 import { useForgeConfigurator } from "./hooks/useForgeConfigurator";
 import { useAdminPrices } from "./hooks/useAdminPrices";
+import { useAdminOrders } from "./hooks/useAdminOrders";
 import { MarketLayout } from "./components/MarketLayout";
 import { BuyConfirmModal } from "./components/BuyConfirmModal";
 import { BrowseTab } from "./tabs/BrowseTab";
@@ -35,6 +36,7 @@ import { GenesTab } from "./tabs/GenesTab";
 import { ForgeTab } from "./tabs/ForgeTab";
 import { OrdersTab } from "./tabs/OrdersTab";
 import { PricesTab } from "./tabs/PricesTab";
+import { QueueTab } from "./tabs/QueueTab";
 
 interface MarketPageProps {
   embedded?: boolean;
@@ -75,6 +77,7 @@ export default function MarketPage({ embedded = false, currentUser }: MarketPage
     setLoadError, toast, loadShop: shop.loadShop,
     shopGeneDinos: shop.shopGeneDinos, t,
   });
+  const queue = useAdminOrders({ setLoadError, toast, askConfirm, t });
 
   const { loadListed, loadWallet, loadMyItems, loadHistory } = market;
   const { loadShop, loadShopOrders } = shop;
@@ -87,10 +90,11 @@ export default function MarketPage({ embedded = false, currentUser }: MarketPage
     if (tab === "shop" || tab === "genes" || tab === "forge") loadShop();
     if (tab === "orders") loadShopOrders();
     if (tab === "prices") { loadShop(); prices.load(); }
+    if (tab === "queue") queue.load();
     // prices.load is a stable useCallback (its only dep is a raw setter), so
     // it is deliberately not a dependency here: the effect must fire on a tab
     // change, not on a language change.
-  }, [tab, loadMyItems, loadHistory, loadShop, loadShopOrders, prices.load]);
+  }, [tab, loadMyItems, loadHistory, loadShop, loadShopOrders, prices.load, queue.load]);
 
   // The catalogue is read on mount, not on first visit to the shop tab: the
   // egg/embryo tab only exists when one of those shops is enabled, and that
@@ -110,7 +114,10 @@ export default function MarketPage({ embedded = false, currentUser }: MarketPage
       { id: "genes", label: t("market.tab.genes"), icon: Dna },
     ];
     if (forgeEnabled) list.push({ id: "forge", label: t("market.tab.forge"), icon: Egg });
-    if (isPanelUser) list.push({ id: "prices", label: t("market.tab.prices"), icon: Coins });
+    if (isPanelUser) {
+      list.push({ id: "prices", label: t("market.tab.prices"), icon: Coins });
+      list.push({ id: "queue", label: t("market.tab.queue"), icon: ClipboardList });
+    }
     list.push({
       id: "orders", label: t("market.tab.orders"), icon: Inbox,
       count: shop.shopPending > 0 ? shop.shopPending : undefined,
@@ -132,6 +139,7 @@ export default function MarketPage({ embedded = false, currentUser }: MarketPage
     else if (tab === "history") loadHistory();
     else if (tab === "orders") loadShopOrders(true);
     else if (tab === "prices") { loadShop(); prices.load(); }
+    else if (tab === "queue") queue.load();
     else loadShop();
   }
 
@@ -263,6 +271,10 @@ export default function MarketPage({ embedded = false, currentUser }: MarketPage
             shopGeneDinos={shop.shopGeneDinos}
             canOperate={canOperate}
           />
+        )}
+
+        {tab === "queue" && isPanelUser && (
+          <QueueTab queue={queue} canOperate={canOperate} />
         )}
 
         {tab === "orders" && (

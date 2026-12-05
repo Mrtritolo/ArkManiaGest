@@ -30,11 +30,12 @@ import random
 import re
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import audit_event
 from app.core.auth import require_operator, require_viewer
 from app.db.session import get_db, get_plugin_db
 from app.api.routes.blueprints import is_official_or_s_variant_dino
@@ -940,3 +941,69 @@ async def update_catalog_entry(
     if res.rowcount == 0:
         raise HTTPException(status_code=404, detail="Entry not found.")
     return {"status": "ok"}
+
+
+# -- Order queue (admin) ------------------------------------------------------
+#
+# Orders still waiting for /ritiro, across all players. The ones the plugin
+# already failed to deliver (attempts > 0) come first: those are the ones a
+# player asks an admin about. A refund gives back the price on the row, which
+# the plugin keeps pro-rata after a partial delivery.
+
+
+@router.get("/admin/orders", dependencies=[Depends(require_viewer)])
+async def admin_pending_orders(db: AsyncSession = Depends(get_plugin_db)):
+    """Pending shop orders, failed deliveries first."""
+    rows = await db.execute(text(
+        "SELECT id, eos_id, player_name, item_key, kind, quantity, gene_trait, "
+        "gene_tier, price, attempts, last_error, server_key, created_at "
+        "FROM ARKM_shop_orders WHERE status = 'pending' "
+        "ORDER BY attempts DESC, created_at ASC LIMIT 200"))
+    return {"orders": [
+        {"id": r[0], "eos_id": r[1], "player_name": r[2] or "",
+         "item_key": r[3], "kind": r[4], "quantity": r[5],
+         "gene_trait": r[6], "gene_tier": r[7], "price": r[8],
+         "attempts": r[9], "last_error": r[10] or None,
+         "server_key": r[11] or None,
+         "created_at": str(r[12]) if r[12] else None}
+        for r in rows.fetchall()]}
+
+
+@router.post("/admin/orders/{order_id}/refund")
+async def refund_order(
+    order_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_plugin_db),
+    panel_db: AsyncSession = Depends(get_db),
+    user: dict = Depends(require_operator),
+):
+    """Cancel a pending order and give its points back."""
+    # FOR UPDATE: the plugin claims with UPDATE ... WHERE status='pending', so
+    # it waits for this transaction and cannot deliver an order being refunded,
+    # nor requeue it with a new price between this read and the credit below.
+    row = (await db.execute(text(
+        "SELECT eos_id, price FROM ARKM_shop_orders "
+        "WHERE id = :id AND status = 'pending' FOR UPDATE"),
+        {"id": order_id})).fetchone()
+    if not row:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="ORDER_NOT_PENDING")
+    eos, price = row[0], int(row[1] or 0)
+
+    await db.execute(text(
+        "UPDATE ARKM_shop_orders SET status = 'refunded' WHERE id = :id"),
+        {"id": order_id})
+    if price > 0:
+        res = await db.execute(text(
+            "UPDATE ArkShopPlayers SET Points = Points + :p, "
+            "TotalSpent = GREATEST(TotalSpent - :p, 0) WHERE EosId = :e"),
+            {"p": price, "e": eos})
+        if res.rowcount != 1:
+            await db.rollback()
+            raise HTTPException(status_code=404, detail="NO_SHOP_ACCOUNT")
+    await db.commit()
+
+    await audit_event(panel_db, action="shop.order_refund", username=user["sub"],
+                      detail=f"order={order_id} eos={eos} points={price}",
+                      request=request)
+    return {"refunded": True, "points": price}

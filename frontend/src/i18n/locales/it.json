@@ -854,6 +854,7 @@
     "confirmRunPurge": "Lanciare ARKM.DM.Purge su TUTTE le istanze attive ADESSO?\n\nViene attivato lo sweep del plugin su ogni server contattato: tutte le tribù attualmente in ARKM_decay_pending subiscono distruzione di strutture + dino.\n\nOperazione irreversibile.",
     "runPurgeDone": "DM.Purge lanciato: {{ok}}/{{total}} istanze OK, {{failed}} fallite.",
     "runPurgeFailed": "Esecuzione DM.Purge fallita.",
+    "purgeAborted": "DM.Purge abortito su {{n}}/{{total}} istanze: errore del database nel plugin, lì non è stato distrutto niente. Le tribù restano in coda: riprova più tardi.",
     "cancelButton": "Annulla",
     "cancelling": "…",
     "cancelTitle": "Rimuovi questa tribù dalla coda pending (il timer di decay continua)",
@@ -3028,6 +3029,8 @@
       "priceRequired": "Inserisci un prezzo valido.",
       "list": "Pubblicazione fallita.",
       "cancel": "Cancellazione fallita.",
+      "loadQueue": "Impossibile caricare la coda ordini.",
+      "refund": "Rimborso non riuscito.",
       "codes": {
         "FORGE_NOT_SUPPORTED": "Shop uova/embrioni non ancora attivo: i server di gioco non sono aggiornati (ARKM-Marketplace >= 7.5.0).",
         "SHOP_DISABLED": "Shop disabilitato.",
@@ -3042,6 +3045,8 @@
         "INSUFFICIENT_FUNDS": "Punti insufficienti.",
         "NOTHING_TO_DELIVER": "Questa voce non ha nulla da consegnare.",
         "ORDER_FAILED": "Ordine non registrato. Nessun punto è stato scalato: riprova.",
+        "ORDER_NOT_PENDING": "L'ordine non è più in attesa: nel frattempo è stato ritirato o rimborsato.",
+        "NO_SHOP_ACCOUNT": "Il giocatore non ha un conto ArkShop: nessun punto da restituire.",
         "ITEM_NOT_AVAILABLE": "Item non più disponibile.",
         "INVALID_STATE": "Operazione non valida nello stato corrente.",
         "NOT_OWNER": "Solo il proprietario può farlo.",
@@ -3069,7 +3074,8 @@
       "genes": "GeneShop",
       "orders": "I miei acquisti",
       "forge": "Uova & Embrioni",
-      "prices": "Prezzi"
+      "prices": "Prezzi",
+      "queue": "Coda ordini"
     },
     "searchPh": "Cerca per blueprint…",
     "sort": {
@@ -3215,6 +3221,19 @@
       "embryoPriceFor": "Prezzo embrione di {{name}}",
       "embryoOnFor": "Vendi {{name}} come embrione",
       "removeSpeciesNamed": "Rimuovi {{name}} dal listino"
+    },
+    "queue": {
+      "hint": "Acquisti dello shop di tutti i giocatori ancora da ritirare con /ritiro. Prima le consegne fallite.",
+      "readOnly": "Sola lettura: i rimborsi richiedono il ruolo operatore.",
+      "empty": "Nessun ordine in attesa.",
+      "refund": "Rimborsa",
+      "confirmTitle": "Rimborsare l'ordine?",
+      "confirm": "{{item}} per {{name}}: l'ordine viene annullato e {{n}} punti tornano al giocatore.",
+      "refunded": "Rimborsati {{n}} punti a {{name}}.",
+      "col": {
+        "player": "Giocatore",
+        "attempts": "Tentativi falliti"
+      }
     },
     "buyModal": {
       "title": "Conferma acquisto",

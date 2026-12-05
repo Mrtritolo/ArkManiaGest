@@ -1422,6 +1422,13 @@ export interface WebShopOrder {
   price: number; status: string; server_key: string
   last_error: string | null; created_at: string | null; claimed_at: string | null
 }
+/** A pending order in the admin order queue (any player). */
+export interface WebShopAdminOrder {
+  id: number; eos_id: string; player_name: string; item_key: string; kind: string
+  quantity: number; gene_trait: string; gene_tier: number; price: number
+  attempts: number; last_error: string | null; server_key: string | null
+  created_at: string | null
+}
 /** Add-on config of the egg / embryo shops (from ARKM_config, namespaces
  *  WebShop.Egg.* / WebShop.Embryo.*). The base price is PER SPECIES, from
  *  the admin price list (WebShopForgePrice); the egg hatches at the fixed
@@ -1496,6 +1503,12 @@ export const webShopApi = {
       }),
   orders: () =>
     api.get<{ orders: WebShopOrder[]; pending: number }>("/shop/orders"),
+  /** Pending orders of every player, failed deliveries first. */
+  adminOrders: () =>
+    api.get<{ orders: WebShopAdminOrder[] }>("/shop/admin/orders"),
+  /** Cancel a pending order and give its points back (operator). */
+  refundOrder: (id: number) =>
+    api.post<{ refunded: boolean; points: number }>(`/shop/admin/orders/${id}/refund`),
   importArkshop: () =>
     api.post<{ imported: number; skipped: Record<string, number> }>(
       "/shop/admin/import-arkshop", {}, { timeout: 120_000 }),
@@ -1746,10 +1759,13 @@ export const arkDecayApi = {
       instances_total:  number;
       instances_ok:     number;
       instances_failed: number;
+      /** Reached, but the plugin replied "Purge abortita" (DB error, nothing destroyed). */
+      instances_aborted: number;
       results:          Array<{
         instance_id:   number;
         instance_name: string | null;
         status:        string;
+        aborted?:      boolean;
         exit_code?:    number;
         duration_ms?:  number;
         stdout_tail?:  string;
@@ -1771,10 +1787,13 @@ export const arkDecayApi = {
       instances_total:  number;
       instances_ok:     number;
       instances_failed: number;
+      /** Reached, but the plugin replied "Purge abortita" (DB error, nothing destroyed). */
+      instances_aborted: number;
       results:          Array<{
         instance_id:   number;
         instance_name: string | null;
         status:        string;
+        aborted?:      boolean;
         exit_code?:    number;
         message?:      string;
       }>;

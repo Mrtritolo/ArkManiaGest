@@ -7,6 +7,31 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.19.0] - 2026-12-05
+
+### Added
+
+- **Market: order queue with refunds.** A new "Order queue" tab, for panel
+  users, lists the server shop orders of every player still waiting for
+  `/ritiro`, failed deliveries first with their attempts and last error.
+  An operator can refund one: the order becomes `refunded` and its price
+  goes back to the player's ArkShop points. The row is locked while it is
+  refunded, so the plugin cannot deliver it at the same time, and every
+  refund is written to the audit log (`shop.order_refund`). The price on the
+  row is pro-rata after a partial delivery (plugin 6.0.0), so a refund never
+  pays back more than what is still owed.
+
+### Fixed
+
+- **Decay: an aborted purge is no longer reported as done.** When the
+  plugin stops a purge on a database error (6.0.0: nothing destroyed, the
+  tribes stay pending), its reply starts with "Purge abortita". The panel
+  only counted the RCON calls that reached the server; "Run the purge" and
+  "Purge now" now show an error with the number of servers that aborted,
+  and the single-map purge shows the reply as an error.
+
+---
+
 ## [4.18.0] - 2026-12-04
 
 Alignment with the ARKM plugin suite 6.0.0.

@@ -71,7 +71,11 @@ export function usePurgeActions({ loadData, setError }: Args) {
     setRunning(true); setError('')
     try {
       const res = await arkDecayApi.runPurge()
-      toast.success(t('decay.runPurgeDone', {
+      if (res.data.instances_aborted > 0) toast.error(t('decay.purgeAborted', {
+        n: res.data.instances_aborted,
+        total: res.data.instances_total,
+      }))
+      else toast.success(t('decay.runPurgeDone', {
         ok: res.data.instances_ok,
         total: res.data.instances_total,
         failed: res.data.instances_failed,
@@ -101,7 +105,11 @@ export function usePurgeActions({ loadData, setError }: Args) {
       const res = await acting.run(tribe.targeting_team, () =>
         arkDecayApi.purgeTribe(tribe.targeting_team))
       if (!res) return
-      toast.success(t('decay.purgeNowDone', {
+      if (res.data.instances_aborted > 0) toast.error(t('decay.purgeAborted', {
+        n: res.data.instances_aborted,
+        total: res.data.instances_total,
+      }))
+      else toast.success(t('decay.purgeNowDone', {
         id: tribe.targeting_team,
         rows: res.data.rows_inserted,
         ok: res.data.instances_ok,

@@ -23,7 +23,7 @@ export const LISTED_PAGE = 100;
 
 export type TabKey =
   | "browse" | "mine" | "history"
-  | "shop" | "genes" | "forge" | "orders" | "prices";
+  | "shop" | "genes" | "forge" | "orders" | "prices" | "queue";
 
 /** The `t` from `useTranslation()`, narrowed to what the helpers below need. */
 export type TFunc = (key: string, opts?: Record<string, unknown>) => string;
