@@ -7,6 +7,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.21.0] - 2026-12-11
+
+### Added
+
+- **Container scan: servers run by ASAManager.** Besides
+  `/gameadmin/containers`, the machine scan now also reads `/srv/asa/<name>/`
+  (game root in the directory itself, Docker container named after it), so a
+  server such as Dragontopia can be imported as an instance like any other.
+
 ## [4.20.0] - 2026-12-11
 
 ### Added

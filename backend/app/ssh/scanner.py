@@ -16,6 +16,9 @@ from app.ssh.manager import SSHManager
 
 # Default base directory for all game containers on ServerForge hosts
 CONTAINER_BASE = "/gameadmin/containers"
+# Servers run by ASAManager: /srv/asa/<name>/ is the game root itself (no
+# serverfiles/) and the Docker container has the directory's name.
+ASAMANAGER_BASE = "/srv/asa"
 
 # Directory name fragments that indicate a non-map subdirectory in SavedArks
 _NON_MAP_DIR_FRAGMENTS = ("backup", "temp", "old", "logs", "config")
@@ -79,6 +82,20 @@ def scan_containers(ssh: SSHManager, base_path: str = CONTAINER_BASE) -> List[Di
     return [
         scan_single_container(ssh, name, f"{base_path}/{name}")
         for name in container_names
+    ]
+
+
+def scan_asamanager_servers(ssh: SSHManager) -> List[Dict]:
+    """
+    Scan the game servers under :data:`ASAMANAGER_BASE`, one per directory
+    that holds a ``ShooterGame`` folder.  A host without that directory has
+    none: an empty list, not an error.
+    """
+    stdout, _, _ = ssh.execute(f"ls -1d {shlex.quote(ASAMANAGER_BASE)}/*/ShooterGame 2>/dev/null")
+    names = [line.strip().split("/")[-2] for line in stdout.splitlines() if line.strip()]
+    return [
+        scan_single_container(ssh, name, f"{ASAMANAGER_BASE}/{name}")
+        for name in names if not _is_excluded_container(name)
     ]
 
 

@@ -28,7 +28,7 @@ from app.core.store import (
 )
 from app.ssh.manager import SSHManager
 from app.ssh.scanner import (
-    scan_containers, scan_single_container,
+    scan_containers, scan_single_container, scan_asamanager_servers,
     read_remote_file, write_remote_file, backup_remote_file,
     CONTAINER_BASE, ContainerBaseMissing, ContainerBaseUnreadable,
 )
@@ -134,7 +134,8 @@ def scan_machine_containers(machine_id: int):
     Scan all containers on a machine via SSH and persist the results.
 
     Connects to the remote host, lists all subdirectories under
-    :data:`CONTAINER_BASE`, and runs a full discovery scan on each container.
+    :data:`CONTAINER_BASE` plus the ASAManager servers under
+    :data:`ASAMANAGER_BASE`, and runs a full discovery scan on each container.
     Results are stored in the application database so subsequent reads do
     not require SSH.
 
@@ -166,6 +167,7 @@ def scan_machine_containers(machine_id: int):
     try:
         with _ssh_for_machine(machine) as ssh:
             containers = scan_containers(ssh, base_path)
+            containers += scan_asamanager_servers(ssh)
     except ContainerBaseMissing:
         # Really nothing there (a POK host, or containers removed): store
         # that, so stale entries do not outlive the directory.
