@@ -7,6 +7,22 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.20.0] - 2026-12-11
+
+### Added
+
+- **Decay: what runs on each map.** A "Decay per map" card lists every server
+  the plugin knows (`ARKM_servers`, seen in the last 30 days) with its
+  effective DecayManager settings -- tribe decay, auto purge, structure decay,
+  unclaimed dino cleanup and its grace hours -- resolved as the plugin does
+  (map override, else the `'*'` row, else the plugin default), plus the
+  tribes queued and purged there in the last 7 days. A map with its own
+  setting is labelled, and so is one with no panel instance, which the
+  per-map commands need: a server outside `/gameadmin/containers` (such as
+  Dragontopia) now shows up instead of being missing. The tribe expiry rules
+  shared by every map (default days, group rules, online protection) are
+  spelled out under the table. New endpoint `GET /arkmania/decay/maps`.
+
 ## [4.19.0] - 2026-12-05
 
 ### Added

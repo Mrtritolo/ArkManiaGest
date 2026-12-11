@@ -19,6 +19,7 @@ import { useScanDetail } from './hooks/useScanDetail'
 import { usePurgeActions } from './hooks/usePurgeActions'
 import { DecayHeader } from './components/DecayHeader'
 import { DecayStatsCards } from './components/DecayStatsCards'
+import { DecayMapsCard } from './components/DecayMapsCard'
 import { GrantExpiryModal } from './components/GrantExpiryModal'
 import { MapCommandBar } from './components/MapCommandBar'
 import { TribesTab } from './tabs/TribesTab'
@@ -104,6 +105,13 @@ export default function DecayPage({ currentUser }: Props) {
       )}
 
       <DecayStatsCards stats={data.stats} loading={data.loading} />
+
+      <DecayMapsCard
+        maps={data.maps}
+        rules={data.rules}
+        instances={commands.instances}
+        loading={data.loading}
+      />
 
       <Tabs
         label={t('decay.tabsLabel')}

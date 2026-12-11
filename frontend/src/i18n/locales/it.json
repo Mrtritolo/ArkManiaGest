@@ -951,7 +951,34 @@
     "runPurgeAction": "Esegui la purge",
     "purgeConfirmWord": "PURGE",
     "cancelAction": "Annulla la purge",
-    "cancelRowTitle": "Annulla la purge pending della tribù #{{id}} su {{server}}"
+    "cancelRowTitle": "Annulla la purge pending della tribù #{{id}} su {{server}}",
+    "maps": {
+      "title": "Decadimento per mappa",
+      "empty": "Nessun server ha dato segni di vita negli ultimi 30 giorni",
+      "on": "Attivo",
+      "off": "Spento",
+      "online": "Online",
+      "offline": "Offline",
+      "override": "Impostazione propria",
+      "afterHours": "Dopo {{hours}} h",
+      "instanceOk": "Disponibili",
+      "instanceMissing": "Istanza mancante",
+      "rules": "Regole uguali su tutte le mappe: una tribù scade dopo {{days}} giorni senza login dei membri",
+      "groupRule": "{{group}} {{days}} giorni",
+      "protectOnline": "le tribù con un membro online non scadono",
+      "legend": "Decadimento tribù: il plugin aggiorna le scadenze e mette in coda le tribù scadute; se è spento, sulla mappa non gira nient'altro. Distruzione automatica: ogni ora distrugge da sola le tribù in coda; se è spenta, solo dal pannello. Decadimento strutture: tempi di decadimento diversi per materiale. Dino non reclamati: eliminati dopo il tempo indicato. Comandi pannello: per usare i comandi qui sopra su una mappa serve la sua istanza in Istanze server.",
+      "table": {
+        "map": "Mappa",
+        "status": "Server",
+        "decay": "Decadimento tribù",
+        "autoPurge": "Distruzione automatica",
+        "tierDecay": "Decadimento strutture",
+        "unclaimed": "Dino non reclamati",
+        "pending": "In coda",
+        "purged": "Distrutte 7 gg",
+        "commands": "Comandi pannello"
+      }
+    }
   },
   "leaderboard": {
     "heading": "Classifica",

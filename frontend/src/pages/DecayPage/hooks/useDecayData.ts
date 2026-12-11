@@ -8,7 +8,7 @@
  */
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { arkDecayApi } from '../../../services/api'
+import { arkDecayApi, type DecayMapRow, type DecayRules } from '../../../services/api'
 import { extractError } from '../../../utils/errors'
 import { TRIBES_LIMIT, type DecayStats, type DecayTribe, type LogItem, type PendingItem } from '../decayModel'
 
@@ -22,6 +22,8 @@ export function useDecayData() {
   const [tribes, setTribes] = useState<DecayTribe[]>([])
   const [pending, setPending] = useState<PendingItem[]>([])
   const [log, setLog] = useState<LogItem[]>([])
+  const [maps, setMaps] = useState<DecayMapRow[]>([])
+  const [rules, setRules] = useState<DecayRules | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [filterStatus, setFilterStatus] = useState<string>('all')
@@ -30,7 +32,7 @@ export function useDecayData() {
   async function loadData() {
     setLoading(true)
     try {
-      const [statsRes, tribesRes, pendingRes, logRes] = await Promise.all([
+      const [statsRes, tribesRes, pendingRes, logRes, mapsRes] = await Promise.all([
         arkDecayApi.overview(),
         arkDecayApi.tribes({
           status: filterStatus !== 'all' ? filterStatus : undefined,
@@ -39,11 +41,14 @@ export function useDecayData() {
         }),
         arkDecayApi.pending(),
         arkDecayApi.log({ limit: 50 }),
+        arkDecayApi.maps(),
       ])
       setStats(statsRes.data)
       setTribes(tribesRes.data.tribes)
       setPending(pendingRes.data.pending)
       setLog(logRes.data.log)
+      setMaps(mapsRes.data.maps)
+      setRules(mapsRes.data.rules)
       // Deliberately NOT clearing `error` here: runCmd sets the RCON failure
       // and then awaits this reload, which would wipe the reason before it
       // ever rendered.
@@ -59,7 +64,7 @@ export function useDecayData() {
   }
 
   return {
-    stats, tribes, pending, log, loading,
+    stats, tribes, pending, log, maps, rules, loading,
     error, setError,
     filterStatus, setFilterStatus,
     search, setSearch, handleSearch,

@@ -13,6 +13,7 @@ it via :func:`app.ssh.pok_executor.exec_rcon`, which goes through
 ``docker exec`` rather than raw RCON TCP so we don't need an extra
 network channel.
 """
+import json
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -167,6 +168,118 @@ async def get_decay_overview(db: AsyncSession = Depends(get_plugin_db)):
     stats["purged_last_7d"] = log_result.scalar() or 0
 
     return stats
+
+
+# DecayManager settings shown per map, with the plugin's own defaults
+# (ARKM-DecayManager/src/Config.cpp): a key missing from ARKM_config means
+# the default, so the panel must apply the same one to show what really runs.
+_MAP_SWITCHES = {
+    "enabled":         ("decaymanager.enabled", False),
+    "auto_purge":      ("decay.autopurgeenabled", False),
+    "tier_decay":      ("decay.tierdecayenabled", False),
+    "unclaimed_dinos": ("decaymanager.unclaimeddinocleanup", False),
+}
+_UNCLAIMED_HOURS = ("decaymanager.unclaimeddinomaxhours", 48.0)
+_DEFAULT_DAYS = ("decaymanager.defaultdecaydays", 7)
+_PROTECT_ONLINE = ("decaymanager.protectonlineplayers", True)
+_GROUP_RULES = "decaymanager.grouprules"
+
+
+def _cfg_bool(raw: Optional[str], default: bool) -> bool:
+    """Same spellings as ConfigDB::GetBool; anything else falls back to the default."""
+    v = (raw or "").strip().lower()
+    if v in ("true", "1", "yes", "on"):
+        return True
+    if v in ("false", "0", "no", "off"):
+        return False
+    return default
+
+
+def _cfg_number(raw: Optional[str], default: float) -> float:
+    try:
+        return float(raw) if raw not in (None, "") else default
+    except ValueError:
+        return default
+
+
+@router.get("/maps")
+async def get_decay_maps(db: AsyncSession = Depends(get_plugin_db)):
+    """
+    What DecayManager does on each map: the effective switches (server
+    override, else the cluster-wide ``'*'`` row, else the plugin default),
+    the tribes queued and purged there, and the rules shared by every map.
+
+    Lists every server that sent a heartbeat in the last 30 days, so a map
+    the panel has no instance for still shows up.
+    """
+    servers = (await db.execute(text(
+        "SELECT server_key, display_name, map_name, "
+        "       (is_online = 1 AND last_heartbeat > NOW() - INTERVAL 5 MINUTE), "
+        "       last_heartbeat "
+        "FROM ARKM_servers "
+        "WHERE last_heartbeat > NOW() - INTERVAL 30 DAY "
+        "ORDER BY display_name"
+    ))).fetchall()
+
+    # ConfigDB matches keys case-insensitively (utf8mb4_general_ci): so does this.
+    cfg: dict[tuple[str, str], str] = {}
+    for sk, key, value in (await db.execute(text(
+        "SELECT server_key, config_key, config_value FROM ARKM_config "
+        "WHERE config_key LIKE 'DecayManager.%' OR config_key LIKE 'Decay.%'"
+    ))).fetchall():
+        cfg[(sk, key.lower())] = value
+
+    def effective(sk: str, key: str) -> Optional[str]:
+        return cfg.get((sk, key), cfg.get(("*", key)))
+
+    pending = dict((await db.execute(text(
+        "SELECT server_key, COUNT(*) FROM ARKM_decay_pending GROUP BY server_key"
+    ))).fetchall())
+    purged = dict((await db.execute(text(
+        "SELECT server_key, COUNT(*) FROM ARKM_decay_log "
+        "WHERE purged_at > DATE_SUB(NOW(), INTERVAL 7 DAY) GROUP BY server_key"
+    ))).fetchall())
+
+    maps = []
+    for sk, display_name, map_name, online, heartbeat in servers:
+        row = {
+            "server_key":     sk,
+            "display_name":   display_name or sk,
+            "map_name":       map_name,
+            "online":         bool(online),
+            "last_heartbeat": heartbeat.isoformat() if heartbeat else None,
+            "unclaimed_dino_hours": _cfg_number(effective(sk, _UNCLAIMED_HOURS[0]),
+                                                _UNCLAIMED_HOURS[1]),
+            # A server-specific row for any shown key: the map differs from the rest.
+            "has_override":   any((sk, k) in cfg for k, _ in _MAP_SWITCHES.values())
+                              or (sk, _UNCLAIMED_HOURS[0]) in cfg,
+            "pending":        pending.get(sk, 0),
+            "purged_last_7d": purged.get(sk, 0),
+        }
+        for name, (key, default) in _MAP_SWITCHES.items():
+            row[name] = _cfg_bool(effective(sk, key), default)
+        # With Enabled off the plugin's tick returns before any of the others runs.
+        for name in ("auto_purge", "tier_decay", "unclaimed_dinos"):
+            row[name] = row[name] and row["enabled"]
+        maps.append(row)
+
+    # Tribe expiry is cluster-wide (ARKM_tribe_decay has no server column),
+    # so the rules come from the '*' rows only.
+    try:
+        rules = json.loads(cfg.get(("*", _GROUP_RULES)) or "[]")
+    except ValueError:
+        rules = []
+    return {
+        "maps": maps,
+        "rules": {
+            "default_days":   int(_cfg_number(cfg.get(("*", _DEFAULT_DAYS[0])), _DEFAULT_DAYS[1])),
+            "protect_online": _cfg_bool(cfg.get(("*", _PROTECT_ONLINE[0])), _PROTECT_ONLINE[1]),
+            "groups": [
+                {"group": str(r.get("Group", "")), "days": int(_cfg_number(str(r.get("DecayDays", "")), 0))}
+                for r in rules if isinstance(r, dict)
+            ],
+        },
+    }
 
 
 @router.get("/tribes")

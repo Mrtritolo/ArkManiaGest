@@ -951,7 +951,34 @@
     "runPurgeAction": "Run the purge",
     "purgeConfirmWord": "PURGE",
     "cancelAction": "Cancel the purge",
-    "cancelRowTitle": "Cancel the pending purge of tribe #{{id}} on {{server}}"
+    "cancelRowTitle": "Cancel the pending purge of tribe #{{id}} on {{server}}",
+    "maps": {
+      "title": "Decay per map",
+      "empty": "No server has reported in the last 30 days",
+      "on": "On",
+      "off": "Off",
+      "online": "Online",
+      "offline": "Offline",
+      "override": "Own setting",
+      "afterHours": "After {{hours}} h",
+      "instanceOk": "Available",
+      "instanceMissing": "Instance missing",
+      "rules": "Rules shared by every map: a tribe expires after {{days}} days without a member logging in",
+      "groupRule": "{{group}} {{days}} days",
+      "protectOnline": "tribes with a member online never expire",
+      "legend": "Tribe decay: the plugin refreshes expiry dates and queues expired tribes; when it is off, nothing else runs on that map. Auto purge: destroys the queued tribes every hour on its own; when off, only from the panel. Structure decay: decay times that depend on the material. Unclaimed dinos: removed after the time shown. Panel commands: running the commands above on a map needs its instance under Server instances.",
+      "table": {
+        "map": "Map",
+        "status": "Server",
+        "decay": "Tribe decay",
+        "autoPurge": "Auto purge",
+        "tierDecay": "Structure decay",
+        "unclaimed": "Unclaimed dinos",
+        "pending": "Queued",
+        "purged": "Purged 7 d",
+        "commands": "Panel commands"
+      }
+    }
   },
   "leaderboard": {
     "heading": "Leaderboard",

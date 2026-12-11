@@ -1609,8 +1609,34 @@ export interface DecayLogRow {
   purged_at:            string | null;
 }
 
+/** What DecayManager does on one map: effective settings plus its queue and purges. */
+export interface DecayMapRow {
+  server_key:           string;
+  display_name:         string;
+  map_name:             string;
+  online:               boolean;
+  last_heartbeat:       string | null;
+  enabled:              boolean;
+  auto_purge:           boolean;
+  tier_decay:           boolean;
+  unclaimed_dinos:      boolean;
+  unclaimed_dino_hours: number;
+  /** The map has its own value for one of the settings above. */
+  has_override:         boolean;
+  pending:              number;
+  purged_last_7d:       number;
+}
+
+/** Tribe expiry rules: cluster-wide, the same on every map. */
+export interface DecayRules {
+  default_days:   number;
+  protect_online: boolean;
+  groups:         { group: string; days: number }[];
+}
+
 export const arkDecayApi = {
   overview: () => api.get<DecayOverview>("/arkmania/decay"),
+  maps: () => api.get<{ maps: DecayMapRow[]; rules: DecayRules }>("/arkmania/decay/maps"),
   tribes: (params?: { status?: string; search?: string; limit?: number }) =>
     api.get<{ tribes: DecayTribeRow[]; count: number }>(
       "/arkmania/decay/tribes", { params }),
