@@ -1,14 +1,14 @@
 /**
- * MachinesPage -- full CRUD for the SSH machines, plus the ServerForge import.
+ * MachinesPage -- full CRUD for the SSH machines.
  *
- * Every write here (create, edit, duplicate, delete, test, import) is
- * admin-only in machines.py / serverforge.py; every other role reads.
+ * Every write here (create, edit, duplicate, delete, test) is
+ * admin-only in machines.py; every other role reads.
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Plus, Server, Zap } from 'lucide-react'
+import { ChevronDown, Plus, Server } from 'lucide-react'
 
-import { machinesApi, sfApi } from '../services/api'
+import { machinesApi } from '../services/api'
 import { extractError } from '../utils/errors'
 import {
   Alert,
@@ -28,7 +28,7 @@ import {
   useToast,
   type RuntimeStatus,
 } from '../components/ui'
-import type { AuthUser, SSHMachine, SSHMachineCreate, SSHTestResult, SFImportPreview } from '../types'
+import type { AuthUser, SSHMachine, SSHMachineCreate, SSHTestResult } from '../types'
 import styles from './MachinesPage.module.css'
 
 const emptyMachine: SSHMachineCreate = {
@@ -63,8 +63,6 @@ const RUNTIME_STATUS: Record<string, RuntimeStatus> = {
 }
 const toRuntimeStatus = (value: string): RuntimeStatus => RUNTIME_STATUS[value] ?? 'unknown'
 
-type ImportCreds = { ssh_user: string; ssh_password: string; auth_method: string; ssh_key_path: string }
-
 interface Props {
   currentUser?: AuthUser | null
 }
@@ -91,23 +89,7 @@ export default function MachinesPage({ currentUser }: Props) {
   const formRef = useRef<HTMLDivElement>(null)
   const fieldRefs = useRef<Record<string, HTMLInputElement | HTMLSelectElement | null>>({})
 
-  // Import from ServerForge (admin only: POST /sf/machines/import is require_admin)
-  const [showImport, setShowImport] = useState(false)
-  const [sfMachines, setSfMachines] = useState<SFImportPreview[]>([])
-  const [sfLoading, setSfLoading] = useState(false)
-  const [sfError, setSfError] = useState('')
-  const [sfHasToken, setSfHasToken] = useState<boolean | null>(null)
-  const [importingId, setImportingId] = useState<number | null>(null)
-  const [importForm, setImportForm] = useState<Record<number, ImportCreds>>({})
-
-  useEffect(() => { loadMachines(); checkSfToken() }, [])
-
-  async function checkSfToken() {
-    try {
-      const res = await sfApi.getConfig()
-      setSfHasToken(res.data.has_token)
-    } catch { setSfHasToken(false) }
-  }
+  useEffect(() => { loadMachines() }, [])
 
   async function loadMachines() {
     setLoading(true)
@@ -119,73 +101,6 @@ export default function MachinesPage({ currentUser }: Props) {
       setLoadError(extractError(err, ''))
     } finally {
       setLoading(false)
-    }
-  }
-
-  // ========== Import from ServerForge ==========
-
-  async function handleOpenImport() {
-    setShowImport(true)
-    setShowForm(false)
-    setSfLoading(true)
-    setSfError('')
-    try {
-      const res = await sfApi.previewImport()
-      setSfMachines(res.data.machines)
-      const forms: Record<number, ImportCreds> = {}
-      for (const m of res.data.machines) {
-        if (!m.already_imported) {
-          forms[m.sf_id] = { ssh_user: 'root', ssh_password: '', auth_method: 'key', ssh_key_path: '/home/arkmania/.ssh/id_ed25519' }
-        }
-      }
-      setImportForm(forms)
-    } catch (err) {
-      setSfError(extractError(err, t('machines.errors.load')))
-    } finally {
-      setSfLoading(false)
-    }
-  }
-
-  function handleImportFormChange(sfId: number, field: keyof ImportCreds, value: string) {
-    setImportForm(prev => ({ ...prev, [sfId]: { ...prev[sfId], [field]: value } }))
-  }
-
-  async function handleImportMachine(sfm: SFImportPreview) {
-    const creds = importForm[sfm.sf_id]
-    if (!creds?.ssh_user) {
-      setSfError(t('machines.import.errors.userRequired'))
-      return
-    }
-    if (creds.auth_method === 'password' && !creds.ssh_password) {
-      setSfError(t('machines.import.errors.passwordRequired'))
-      return
-    }
-
-    setImportingId(sfm.sf_id)
-    setSfError('')
-    try {
-      const name = sfm.hostname || sfm.ip_address || t('machines.import.fallbackName', { id: sfm.sf_id })
-      await sfApi.importMachine({
-        sf_machine_id: sfm.sf_id,
-        name,
-        hostname: sfm.hostname || sfm.ip_address,
-        ip_address: sfm.ip_address || undefined,
-        ssh_port: sfm.ssh_port,
-        ssh_user: creds.ssh_user,
-        auth_method: creds.auth_method,
-        ssh_password: creds.auth_method === 'password' ? creds.ssh_password : undefined,
-        ssh_key_path: creds.auth_method !== 'password' ? creds.ssh_key_path : undefined,
-        ark_root_path: '/opt/ark',
-        ark_config_path: '/opt/ark/ShooterGame/Saved/Config/LinuxServer',
-        ark_plugins_path: '/opt/ark/ShooterGame/Binaries/Linux/Plugins',
-      })
-      toast.success(t('machines.import.imported', { name }))
-      await loadMachines()
-      setSfMachines(prev => prev.map(m => (m.sf_id === sfm.sf_id ? { ...m, already_imported: true } : m)))
-    } catch (err) {
-      setSfError(extractError(err, t('machines.import.errors.generic')))
-    } finally {
-      setImportingId(null)
     }
   }
 
@@ -221,7 +136,7 @@ export default function MachinesPage({ currentUser }: Props) {
   }
 
   function handleNew() {
-    setForm({ ...emptyMachine }); setEditingId(null); setShowForm(true); setShowImport(false)
+    setForm({ ...emptyMachine }); setEditingId(null); setShowForm(true)
     setFormError(''); setValidationErrors({})
     revealForm()
   }
@@ -240,7 +155,7 @@ export default function MachinesPage({ currentUser }: Props) {
       cluster_sync_mode: machine.cluster_sync_mode || 'none',
       is_active: machine.is_active,
     })
-    setEditingId(machine.id); setShowForm(true); setShowImport(false); setFormError(''); setValidationErrors({})
+    setEditingId(machine.id); setShowForm(true); setFormError(''); setValidationErrors({})
     revealForm()
   }
 
@@ -331,13 +246,8 @@ export default function MachinesPage({ currentUser }: Props) {
           </>
         }
         actions={
-          isAdmin && !showForm && !showImport ? (
-            <>
-              {sfHasToken && (
-                <Button icon={Zap} onClick={handleOpenImport}>{t('machines.importServerForge')}</Button>
-              )}
-              <Button variant="primary" icon={Plus} onClick={handleNew}>{t('machines.newMachine')}</Button>
-            </>
+          isAdmin && !showForm ? (
+            <Button variant="primary" icon={Plus} onClick={handleNew}>{t('machines.newMachine')}</Button>
           ) : undefined
         }
       />
@@ -350,99 +260,6 @@ export default function MachinesPage({ currentUser }: Props) {
         >
           {loadError || undefined}
         </Alert>
-      )}
-
-      {/* ===== ServerForge import panel (admin only) ===== */}
-      {isAdmin && showImport && (
-        <Card
-          title={t('machines.import.title')}
-          icon={Zap}
-          actions={<Button size="sm" variant="ghost" onClick={() => setShowImport(false)}>{t('common.close')}</Button>}
-        >
-          <div className="l-stack">
-            <p className="u-secondary u-text-sm">{t('machines.import.intro')}</p>
-            {sfError && <Alert tone="danger" onDismiss={() => setSfError('')}>{sfError}</Alert>}
-
-            {sfLoading ? (
-              <Spinner block label={t('machines.import.loading')} />
-            ) : sfMachines.length === 0 ? (
-              <EmptyState icon={Server} title={t('machines.import.empty')} />
-            ) : (
-              sfMachines.map(sfm => {
-                const creds = importForm[sfm.sf_id]
-                const usesPassword = creds?.auth_method === 'password'
-                return (
-                  <div key={sfm.sf_id} className={styles.importRow}>
-                    <div className="l-stack l-stack--sm">
-                      <span className="l-cluster">
-                        <strong>{sfm.hostname || sfm.ip_address}</strong>
-                        <StatusBadge status={toRuntimeStatus(sfm.status)} label={sfm.status} />
-                        {sfm.already_imported && <Badge tone="success">{t('machines.import.alreadyImported')}</Badge>}
-                      </span>
-                      <p className={styles.meta}>
-                        <span>{t('machines.import.meta.ip', { value: sfm.ip_address || t('machines.ipFallback') })}</span>
-                        <span>{t('machines.import.meta.ssh', { value: sfm.ssh_port })}</span>
-                        <span>{t('machines.import.meta.os', { value: sfm.os })}</span>
-                        <span>{sfm.location}</span>
-                        <span>{t('machines.import.containersCount', { count: sfm.containers_count })}</span>
-                      </p>
-                    </div>
-
-                    {!sfm.already_imported && creds && (
-                      <div className={styles.importCreds}>
-                        <Field label={t('machines.import.label.user')}>
-                          <Input
-                            value={creds.ssh_user}
-                            placeholder="root"
-                            onChange={e => handleImportFormChange(sfm.sf_id, 'ssh_user', e.target.value)}
-                          />
-                        </Field>
-                        <Field label={t('machines.import.label.auth')}>
-                          <Select
-                            value={creds.auth_method}
-                            onChange={e => handleImportFormChange(sfm.sf_id, 'auth_method', e.target.value)}
-                          >
-                            <option value="password">{t('machines.auth.password')}</option>
-                            <option value="key">{t('machines.auth.key')}</option>
-                          </Select>
-                        </Field>
-                        {usesPassword ? (
-                          <Field label={t('machines.import.label.password')}>
-                            <Input
-                              type="password"
-                              revealable
-                              autoComplete="new-password"
-                              value={creds.ssh_password}
-                              placeholder={t('machines.import.placeholder.password')}
-                              onChange={e => handleImportFormChange(sfm.sf_id, 'ssh_password', e.target.value)}
-                            />
-                          </Field>
-                        ) : (
-                          <Field label={t('machines.import.label.keyPath')}>
-                            <Input
-                              mono
-                              value={creds.ssh_key_path}
-                              placeholder={t('machines.import.placeholder.keyPath')}
-                              onChange={e => handleImportFormChange(sfm.sf_id, 'ssh_key_path', e.target.value)}
-                            />
-                          </Field>
-                        )}
-                        <Button
-                          variant="primary"
-                          loading={importingId === sfm.sf_id}
-                          loadingLabel={t('machines.form.saving')}
-                          onClick={() => handleImportMachine(sfm)}
-                        >
-                          {t('machines.import.label.go')}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )
-              })
-            )}
-          </div>
-        </Card>
       )}
 
       {/* ===== Create / edit form ===== */}
@@ -634,7 +451,7 @@ export default function MachinesPage({ currentUser }: Props) {
       {/* ===== Machines list ===== */}
       {loading ? (
         <Card><Spinner block label={t('machines.loadingList')} /></Card>
-      ) : machines.length === 0 && !showForm && !showImport ? (
+      ) : machines.length === 0 && !showForm ? (
         <Card>
           <EmptyState
             icon={Server}

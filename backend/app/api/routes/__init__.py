@@ -28,7 +28,6 @@ from app.api.routes import (
     discord,
     settings,
     machines,
-    serverforge,
     players,
     arkshop,
     blueprints,
@@ -76,10 +75,6 @@ _viewer = [Depends(require_viewer)]
 router.include_router(
     machines.router,
     prefix="/machines", tags=["SSH Machines"], dependencies=_viewer,
-)
-router.include_router(
-    serverforge.router,
-    prefix="/sf", tags=["ServerForge"], dependencies=_viewer,
 )
 router.include_router(
     cluster_sync.router,

@@ -11,7 +11,6 @@ import type { TFunction } from "i18next";
 import { playersApi } from "../../../services/api";
 import { extractError } from "../../../utils/errors";
 import type { ConfirmOptions, ToastApi } from "../../../components/ui";
-import type { PlayerFull } from "../../../types";
 
 export interface WipePreview {
   eos_id: string;
@@ -26,7 +25,6 @@ export interface WipeTarget {
 }
 
 interface Args {
-  selectedPlayer: PlayerFull | null;
   toast: ToastApi;
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   t: TFunction;
@@ -34,7 +32,7 @@ interface Args {
   onWiped: (eosId: string, rowRemoved: boolean) => void;
 }
 
-export function useCharacterWipe({ selectedPlayer, toast, confirm, t, onWiped }: Args) {
+export function useCharacterWipe({ toast, confirm, t, onWiped }: Args) {
   const [wipeOpen, setWipeOpen] = useState(false);
   const [wipePreview, setWipePreview] = useState<WipePreview | null>(null);
   const [wipeLoading, setWipeLoading] = useState(false);
@@ -42,9 +40,7 @@ export function useCharacterWipe({ selectedPlayer, toast, confirm, t, onWiped }:
   const [wipeTarget, setWipeTarget] = useState<WipeTarget | null>(null);
   const wipeReqRef = useRef(0);
 
-  async function openWipeModal(): Promise<void> {
-    if (!selectedPlayer) return;
-    const target = { name: selectedPlayer.name, eos_id: selectedPlayer.eos_id };
+  async function openWipeModal(target: WipeTarget): Promise<void> {
     const seq = ++wipeReqRef.current;
     setWipeTarget(target);
     setWipeOpen(true);

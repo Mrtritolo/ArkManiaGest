@@ -32,8 +32,6 @@ import type {
   SSHMachineCreate,
   SSHMachineUpdate,
   SSHTestResult,
-  SFImportPreview,
-  SFImportRequest,
   PlayerListItem,
   PlayerFull,
   PlayersStats,
@@ -547,20 +545,6 @@ export const systemUpdateApi = {
     ),
   status:    () =>
     api.get<SystemUpdateStatus>("/system-update/status"),
-};
-
-// ---------------------------------------------------------------------------
-// ServerForge
-// ---------------------------------------------------------------------------
-
-/** ServerForge API proxy endpoints for container / cluster management. */
-export const sfApi = {
-  getConfig: () =>
-    api.get<{ has_token: boolean; base_url: string }>("/sf/config"),
-
-  previewImport: () =>
-    api.get<{ machines: SFImportPreview[]; total: number }>("/sf/machines/preview-import"),
-  importMachine: (data: SFImportRequest) => api.post("/sf/machines/import", data),
 };
 
 // ---------------------------------------------------------------------------
@@ -2147,6 +2131,21 @@ export interface DiscordAccount {
   last_sync_at:        string | null;
 }
 
+/** /api/v1/discord/accounts/{id}/purge */
+export interface DiscordPurgePreview {
+  eos_id: string;
+  online: boolean;
+  tribes: Array<{
+    targeting_team: number;
+    tribe_name:     string | null;
+    servers:        string[];
+    last_login:     string | null;
+    pending:        boolean;
+    /** Other members still in the guild or not linked: the tribe is refused. */
+    blocked_by:     string[];
+  }>;
+}
+
 /** /api/v1/discord/accounts/guild-membership */
 export interface DiscordAccountsMembership {
   /** Known accounts whose user is no longer in the guild. */
@@ -2228,6 +2227,16 @@ export const discordApi = {
     api.get<DiscordAccountsMembership>("/discord/accounts/guild-membership", {
       timeout: 120_000,
     }),
+  /** Tribes of a player who left the guild; walks the guild member list too. */
+  purgePreview: (discord_user_id: string) =>
+    api.get<DiscordPurgePreview>(`/discord/accounts/${discord_user_id}/purge`, {
+      timeout: 120_000,
+    }),
+  /** Queue the reviewed tribes for the DecayManager purge (admin). */
+  queuePurge: (discord_user_id: string, targeting_teams: number[]) =>
+    api.post<{ queued: number[] }>(
+      `/discord/accounts/${discord_user_id}/purge`, { targeting_teams }, { timeout: 120_000 },
+    ),
   /** Delete a known Discord identity with its links (admin). */
   deleteAccount: (discord_user_id: string) =>
     api.delete(`/discord/accounts/${discord_user_id}`),

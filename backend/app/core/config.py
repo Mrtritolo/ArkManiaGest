@@ -17,7 +17,7 @@ from app.core.env_writer import get_env_file_path, update_env_file
 # duplicated as a literal in main.py (twice) and as the fallback of the
 # app_version setting, which is how the panel kept advertising 3.5.5 long
 # after 3.5.5 shipped.  Bump this and frontend/package.json together.
-APP_VERSION: str = "4.23.0"
+APP_VERSION: str = "4.24.0"
 
 
 class ServerSettings(BaseSettings):
@@ -73,10 +73,6 @@ class ServerSettings(BaseSettings):
     # --- Security (required — from .env) ---
     JWT_SECRET: str = ""           # 64 hex chars; auto-generated if empty
     FIELD_ENCRYPTION_KEY: str = "" # 64 hex chars (AES-256); auto-generated if empty
-
-    # --- ServerForge (optional) ---
-    SF_TOKEN: str = ""
-    SF_BASE_URL: str = "https://serverforge.cx/api"
 
     # --- Public API (optional) ---
     # IMPORTANT: leave the defaults empty.  When empty, the protected
@@ -189,6 +185,9 @@ class ServerSettings(BaseSettings):
         env_file = str(get_env_file_path())
         env_file_encoding = "utf-8"
         case_sensitive = True
+        # An installed .env keeps the keys of removed settings (SF_*): the
+        # default, "forbid", would stop the backend from starting.
+        extra = "ignore"
 
     # ------------------------------------------------------------------
     # Input coercion

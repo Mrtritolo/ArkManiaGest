@@ -161,7 +161,7 @@ def get_setting_sync(key: str) -> Optional[str]:
     Encrypted values are transparently decrypted before being returned.
 
     Args:
-        key: The setting key (e.g. ``"sf_token"``).
+        key: The setting key (e.g. ``"app_name"``).
 
     Returns:
         Setting value as a string, or None if the key does not exist.

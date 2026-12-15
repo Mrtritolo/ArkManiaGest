@@ -155,38 +155,6 @@ export interface SSHTestResult {
 }
 
 // ---------------------------------------------------------------------------
-// ServerForge
-// ---------------------------------------------------------------------------
-
-export interface SFImportPreview {
-  sf_id: number;
-  hostname: string;
-  ip_address: string;
-  status: string;
-  os: string;
-  location: string;
-  ssh_port: number;
-  containers_count: number;
-  clusters_count: number;
-  already_imported: boolean;
-}
-
-export interface SFImportRequest {
-  sf_machine_id: number;
-  name: string;
-  hostname: string;
-  ip_address?: string;
-  ssh_port: number;
-  ssh_user: string;
-  auth_method: string;
-  ssh_password?: string;
-  ssh_key_path?: string;
-  ark_root_path: string;
-  ark_config_path: string;
-  ark_plugins_path: string;
-}
-
-// ---------------------------------------------------------------------------
 // Players
 // ---------------------------------------------------------------------------
 

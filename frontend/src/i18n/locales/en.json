@@ -318,7 +318,6 @@
     "subtitle": "Manage remote machines for SSH connections and file transfers",
     "subtitleCount": "— {{count}} configured",
     "newMachine": "New machine",
-    "importServerForge": "Import from ServerForge",
     "section": {
       "identification": "Identification",
       "sshConnection": "SSH connection",
@@ -407,38 +406,6 @@
     "confirmDelete": "Delete machine \"{{name}}\"?",
     "loadingList": "Loading machines…",
     "lastConnection": "Last connection",
-    "ipFallback": "N/A",
-    "import": {
-      "title": "Import from ServerForge",
-      "intro": "Pick the machines to import. ServerForge does not expose SSH credentials, so you must provide a user and password (or key) for each one.",
-      "loading": "Loading machines from ServerForge…",
-      "empty": "No machines found on ServerForge",
-      "alreadyImported": "Already imported",
-      "label": {
-        "user": "SSH user",
-        "auth": "Auth",
-        "password": "SSH password",
-        "keyPath": "Key path",
-        "go": "Import"
-      },
-      "placeholder": {
-        "password": "Password…",
-        "keyPath": "~/.ssh/id_rsa"
-      },
-      "imported": "Machine \"{{name}}\" imported from ServerForge",
-      "errors": {
-        "userRequired": "Provide the SSH user before importing",
-        "passwordRequired": "Provide the SSH password before importing",
-        "generic": "Import failed"
-      },
-      "containersCount": "{{count}} containers",
-      "fallbackName": "SF-Machine-{{id}}",
-      "meta": {
-        "ip": "IP: {{value}}",
-        "ssh": "SSH port: {{value}}",
-        "os": "OS: {{value}}"
-      }
-    },
     "runtime": {
       "pok": "POK-manager + Docker (Proton)",
       "native": "Native Windows (WinSW)"
@@ -2949,8 +2916,28 @@
         "gone": "Left the server",
         "goneTitle_one": "{{count}} account is no longer in the Discord server",
         "goneTitle_other": "{{count}} accounts are no longer in the Discord server",
-        "goneBody": "They are marked \"Left the server\" in the list below. Delete the ones you no longer need with the bin button on their row."
-      }
+        "goneBody": "They are marked \"Left the server\" in the list below. Delete the ones you no longer need with the bin button on their row. The other two buttons queue the tribes of the linked player for purge and delete the character files."
+      },
+      "purge": {
+        "openFor": "Queue the tribes of {{user}} for purge",
+        "title": "Purge the tribes of {{user}}",
+        "intro": "Structures and dinos of these tribes go into the DecayManager queue, on every map, and the next purge destroys them for good. Until then you can cancel from Decay > Pending. If a member logs in before the purge, the tribe leaves the queue.",
+        "loading": "Looking up the tribes…",
+        "loadFailed": "Couldn't read the player's tribes.",
+        "queueFailed": "Couldn't queue the purge.",
+        "none": "DecayManager knows no tribe for this player.",
+        "online": "The player is online right now: wait until they leave.",
+        "alreadyQueued": "Already queued",
+        "blocked": "Not purged",
+        "blockedBy": "Other members still in the Discord server or not linked: {{names}}",
+        "lastLogin": "last login {{date}}",
+        "queueing": "Queueing…",
+        "queue_one": "Queue {{count}} tribe",
+        "queue_other": "Queue {{count}} tribes",
+        "queued_one": "{{count}} tribe queued for purge.",
+        "queued_other": "{{count}} tribes queued for purge."
+      },
+      "wipeFilesOf": "Delete the character files of {{user}}"
     },
     "common": {
       "eosShort": "EOS {{id}}…"

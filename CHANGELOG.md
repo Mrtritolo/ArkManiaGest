@@ -7,6 +7,27 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.24.0] - 2026-12-15
+
+### Added
+
+- **Discord accounts: clean up players who left.** On the row of an account
+  marked "Left the server" with a linked player, two new buttons (admin):
+  - **Purge tribes** queues the player's current tribe on each map in
+    `ARKM_decay_pending`; the next DecayManager purge destroys it. A tribe
+    with another member who is still in the guild, or has no linked Discord,
+    is listed but never queued. The server checks again that the user left
+    and is not online, and records the action in the audit log. New
+    endpoints `GET` and `POST /discord/accounts/{id}/purge`.
+  - **Delete character files** opens the same preview and typed confirmation
+    as the players page.
+
+### Removed
+
+- **What was left of ServerForge**: the import on the SSH machines page, the
+  `/sf` endpoints, the `SF_TOKEN` / `SF_BASE_URL` settings and the API docs.
+  Machines already imported are kept.
+
 ## [4.23.0] - 2026-12-15
 
 ### Removed

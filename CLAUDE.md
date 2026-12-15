@@ -119,7 +119,7 @@ deploy/
 ├── maintainer/              # Release tooling (release.ps1, package-release.ps1)
 └── full-deploy.sh, setup-ssl.sh, setup-cron.sh, backup.sh, restore.sh, test_db.py
 docs/                   # INSTALL.{en,it}.md, DISCORD_INTEGRATION.md, MARKETPLACE_API_CONTRACT.md,
-                        # COMPLIANCE.md, ServerForge API spec + analysis (see docs/README.md)
+                        # COMPLIANCE.md (see docs/README.md)
 reference/              # POK-manager checkout — gitignored, used as a template source
 ```
 

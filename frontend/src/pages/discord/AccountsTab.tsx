@@ -8,7 +8,9 @@
  *
  * Accounts whose user has left the guild are flagged, so the stale ones
  * can be deleted by hand. That check needs the bot: when it can't run,
- * a warning says why and the table works as before.
+ * a warning says why and the table works as before. Their linked player can
+ * be cleaned up from the row: queue the tribes for the decay purge, and
+ * delete the character files.
  *
  * Two dialog flows:
  *   Link AppUser — combobox over /users (panel AppUsers, filtered locally).
@@ -20,7 +22,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Database, Link2, Link2Off, RotateCw, Save, Trash2, UserCog, Users, UserX } from "lucide-react";
+import { Bomb, Database, Link2, Link2Off, RotateCw, Save, Skull, Trash2, UserCog, Users, UserX } from "lucide-react";
 import {
   Alert,
   Avatar,
@@ -51,6 +53,9 @@ import { fmtDateTime } from "../../utils/format";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { usePending } from "../../hooks/usePending";
 import type { AuthUser } from "../../types";
+import { useCharacterWipe } from "../PlayersPage/hooks/useCharacterWipe";
+import { WipeCharacterModal } from "../PlayersPage/modals/WipeCharacterModal";
+import { PurgeTribesModal } from "./PurgeTribesModal";
 import styles from "./DiscordTabs.module.css";
 
 /** Build the CDN URL for a Discord user avatar (or null when unset). */
@@ -80,6 +85,8 @@ export default function AccountsTab() {
 
   const [linkAppUserFor, setLinkAppUserFor] = useState<DiscordAccount | null>(null);
   const [linkEosFor, setLinkEosFor] = useState<DiscordAccount | null>(null);
+  const [purgeFor, setPurgeFor] = useState<DiscordAccount | null>(null);
+  const wipe = useCharacterWipe({ toast, confirm, t, onWiped: () => {} });
 
   useEffect(() => {
     refresh();
@@ -335,6 +342,24 @@ export default function AccountsTab() {
 
                     <td>
                       <div className="ui-row-actions">
+                        {acc.eos_id && notInGuild?.has(acc.discord_user_id) && (
+                          <>
+                            <IconButton
+                              size="sm"
+                              icon={Bomb}
+                              tone="danger"
+                              label={t("discord.accounts.purge.openFor", { user: display })}
+                              onClick={() => setPurgeFor(acc)}
+                            />
+                            <IconButton
+                              size="sm"
+                              icon={Skull}
+                              tone="danger"
+                              label={t("discord.accounts.wipeFilesOf", { user: display })}
+                              onClick={() => void wipe.openWipeModal({ name: display, eos_id: acc.eos_id! })}
+                            />
+                          </>
+                        )}
                         <IconButton
                           size="sm"
                           icon={Trash2}
@@ -353,6 +378,20 @@ export default function AccountsTab() {
         </Table>
       </Card>
 
+      <PurgeTribesModal
+        account={purgeFor}
+        name={purgeFor ? discordName(purgeFor) : ""}
+        onClose={() => setPurgeFor(null)}
+      />
+      <WipeCharacterModal
+        open={wipe.wipeOpen}
+        target={wipe.wipeTarget}
+        preview={wipe.wipePreview}
+        loading={wipe.wipeLoading}
+        wiping={wipe.wiping}
+        onClose={wipe.close}
+        onConfirm={wipe.confirmWipe}
+      />
       <LinkAppUserModal
         account={linkAppUserFor}
         onClose={() => setLinkAppUserFor(null)}

@@ -318,7 +318,6 @@
     "subtitle": "Gestisci le macchine remote per connessioni SSH e trasferimento file",
     "subtitleCount": "— {{count}} configurate",
     "newMachine": "Nuova macchina",
-    "importServerForge": "Importa da ServerForge",
     "section": {
       "identification": "Identificazione",
       "sshConnection": "Connessione SSH",
@@ -407,38 +406,6 @@
     "confirmDelete": "Eliminare la macchina \"{{name}}\"?",
     "loadingList": "Caricamento macchine…",
     "lastConnection": "Ultima connessione",
-    "ipFallback": "N/D",
-    "import": {
-      "title": "Importa da ServerForge",
-      "intro": "Seleziona le macchine da importare. ServerForge non espone le credenziali SSH, quindi dovrai inserire utente e password (o chiave) per ognuna.",
-      "loading": "Caricamento macchine da ServerForge…",
-      "empty": "Nessuna macchina trovata su ServerForge",
-      "alreadyImported": "Già importata",
-      "label": {
-        "user": "Utente SSH",
-        "auth": "Auth",
-        "password": "Password SSH",
-        "keyPath": "Percorso chiave",
-        "go": "Importa"
-      },
-      "placeholder": {
-        "password": "Password…",
-        "keyPath": "~/.ssh/id_rsa"
-      },
-      "imported": "Macchina \"{{name}}\" importata da ServerForge",
-      "errors": {
-        "userRequired": "Inserisci l'utente SSH per importare",
-        "passwordRequired": "Inserisci la password SSH per importare",
-        "generic": "Errore durante l'importazione"
-      },
-      "containersCount": "{{count}} container",
-      "fallbackName": "SF-Machine-{{id}}",
-      "meta": {
-        "ip": "IP: {{value}}",
-        "ssh": "Porta SSH: {{value}}",
-        "os": "SO: {{value}}"
-      }
-    },
     "runtime": {
       "pok": "POK-manager + Docker (Proton)",
       "native": "Windows nativo (WinSW)"
@@ -2949,8 +2916,28 @@
         "gone": "Uscito dal server",
         "goneTitle_one": "{{count}} account non fa più parte del server Discord",
         "goneTitle_other": "{{count}} account non fanno più parte del server Discord",
-        "goneBody": "Sono segnati \"Uscito dal server\" nell'elenco qui sotto. Elimina quelli che non servono più con il pulsante cestino sulla loro riga."
-      }
+        "goneBody": "Sono segnati \"Uscito dal server\" nell'elenco qui sotto. Elimina quelli che non servono più con il pulsante cestino sulla loro riga. Gli altri due pulsanti mettono in purge le tribù del giocatore collegato ed eliminano i file del personaggio."
+      },
+      "purge": {
+        "openFor": "Metti in purge le tribù di {{user}}",
+        "title": "Purge delle tribù di {{user}}",
+        "intro": "Strutture e dini di queste tribù vanno nella coda del DecayManager, su tutte le mappe, e la prossima purge li distrugge definitivamente. Fino ad allora puoi annullare da Decay > In attesa purge. Se un membro entra in gioco prima della purge, la tribù esce dalla coda.",
+        "loading": "Cerco le tribù…",
+        "loadFailed": "Impossibile leggere le tribù del giocatore.",
+        "queueFailed": "Impossibile mettere in coda la purge.",
+        "none": "Il DecayManager non conosce tribù di questo giocatore.",
+        "online": "Il giocatore è online adesso: aspetta che esca.",
+        "alreadyQueued": "Già in coda",
+        "blocked": "Non purgata",
+        "blockedBy": "Altri membri ancora nel server Discord o non collegati: {{names}}",
+        "lastLogin": "ultimo accesso {{date}}",
+        "queueing": "Metto in coda…",
+        "queue_one": "Metti in coda {{count}} tribù",
+        "queue_other": "Metti in coda {{count}} tribù",
+        "queued_one": "{{count}} tribù in coda per la purge.",
+        "queued_other": "{{count}} tribù in coda per la purge."
+      },
+      "wipeFilesOf": "Elimina i file del personaggio di {{user}}"
     },
     "common": {
       "eosShort": "EOS {{id}}…"

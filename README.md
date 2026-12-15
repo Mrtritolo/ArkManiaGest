@@ -15,7 +15,6 @@ never clash.
 - Real-time dashboard (servers online, players, bans)
 - **SSH machines**: full CRUD, connection tests, AES-256-GCM encrypted
   credentials
-- Legacy **ServerForge** import with on-demand SSH credentials
 - Remote container scanner: discovers `ShooterGame`, `SavedArks`, plugin,
   INI and log paths
 - **Dual database**: panel and game-plugin connections are separated —
@@ -167,7 +166,6 @@ ArkManiaGest/
 │   │   │   ├── me.py                # Player dashboard (Discord session)
 │   │   │   ├── players.py           # ARK player management
 │   │   │   ├── public.py            # Read-only public API
-│   │   │   ├── serverforge.py       # ServerForge machine import
 │   │   │   ├── servers.py           # ARK ASA instances (POK-manager)
 │   │   │   ├── settings.py          # Setup + DB config
 │   │   │   ├── sql_console.py       # Admin SQL console (panel/plugin)
@@ -206,7 +204,7 @@ ArkManiaGest/
 │   ├── test_db.py                   # Panel + Plugin DB diagnostics
 │   └── ...                          # Nginx, systemd, SSL, cron, backup
 ├── docs/                            # Install guides, Discord/Marketplace
-│                                    # contracts, ServerForge API specs
+│                                    # contracts
 ├── reference/                       # POK-manager checkout (gitignored)
 ├── CHANGELOG.md
 └── README.md

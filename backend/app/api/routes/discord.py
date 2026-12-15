@@ -15,6 +15,10 @@ Endpoints:
   GET   /accounts/guild-membership           -- admin: which of them
                                                 left the guild
   DELETE /accounts/{discord_user_id}         -- admin: delete one
+  GET   /accounts/{discord_user_id}/purge    -- admin: tribes of a player
+                                                who left the guild
+  POST  /accounts/{discord_user_id}/purge    -- admin: queue them for the
+                                                DecayManager purge
 
 Subsequent phases (3-6) add /link, /role-mappings, /sync, /me/dashboard.
 """
@@ -29,8 +33,9 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, text
+from sqlalchemy import bindparam, select, text
 
+from app.api.routes.arkmania_decay import schedule_tribe_purge
 from app.core.audit import audit_event
 from app.core.auth import require_admin
 from app.core.config import server_settings
@@ -42,6 +47,7 @@ from app.discord.config import get_discord_config
 from app.discord import store as dc_store
 from app.discord.sync_vip import sync_vip_role, VipSyncReport
 from app.discord.sync_roles import sync_role_mappings, RoleSyncReport
+from app.services.player_names import resolved_name_sql
 from app.db.models.app import DiscordRoleMap
 
 
@@ -807,6 +813,156 @@ async def delete_discord_account(
 # target's highest role for moderation calls.  Discord returns 50013
 # ("Missing Permissions") otherwise; we surface the message verbatim so
 # the operator can act on the actual fix instead of a generic 500.
+
+# -- Purge of the tribes of a player who left the guild -----------------------
+
+class _PurgeTribeRead(BaseModel):
+    """One current tribe of the player, on one or more maps."""
+    targeting_team:  int
+    tribe_name:      Optional[str] = None
+    servers:         list[str]
+    last_login:      Optional[str] = None
+    pending:         bool
+    # Members other than the player who still belong to the guild, or whose
+    # membership is unknown (no linked Discord).  Any of them blocks the purge.
+    blocked_by:      list[str] = []
+
+
+class _PurgePreviewRead(BaseModel):
+    eos_id:  str
+    online:  bool
+    tribes:  list[_PurgeTribeRead]
+
+
+class _PurgeRequest(BaseModel):
+    """The teams the operator reviewed; nothing else is queued."""
+    targeting_teams: list[int]
+
+
+# A player's current team on a map is the row with his latest login there,
+# the same rule as DecayManager's GetPlayerCurrentTeams: older rows for the
+# same server are tribes he has left.
+_CURRENT_TEAM_SQL = (
+    "pt.last_login = (SELECT MAX(p2.last_login) FROM ARKM_player_tribes p2 "
+    "WHERE p2.eos_id = pt.eos_id AND p2.server_key = pt.server_key)"
+)
+
+
+async def _gone_player_tribes(
+    db: AsyncSession, plugin_db: AsyncSession, discord_user_id: str,
+) -> _PurgePreviewRead:
+    """
+    Current tribes of a linked player who left the guild.
+
+    Raises 409 when the account has no player or is still in the guild: the
+    list in the browser may be stale, and the purge cannot be undone.
+    """
+    account = await dc_store.get_by_discord_id(db, discord_user_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="Discord account not found.")
+    eos_id = account.get("eos_id")
+    if not eos_id:
+        raise HTTPException(status_code=409, detail="No ARK player is linked to this account.")
+    gone = set((await accounts_guild_membership(db)).not_in_guild)
+    if discord_user_id not in gone:
+        raise HTTPException(status_code=409, detail="This user is still in the Discord server.")
+
+    rows = (await plugin_db.execute(
+        text(
+            "SELECT pt.targeting_team, pt.tribe_name, "
+            "COALESCE(s.display_name, pt.server_key), pt.last_login, "
+            "EXISTS(SELECT 1 FROM ARKM_decay_pending d "
+            "       WHERE d.targeting_team = pt.targeting_team) "
+            "FROM ARKM_player_tribes pt "
+            "LEFT JOIN ARKM_servers s ON s.server_key = pt.server_key "
+            f"WHERE pt.eos_id = :e AND {_CURRENT_TEAM_SQL} "
+            "ORDER BY pt.last_login DESC"
+        ),
+        {"e": eos_id},
+    )).fetchall()
+
+    tribes: dict[int, _PurgeTribeRead] = {}
+    for team, tribe_name, server, last_login, pending in rows:
+        tribe = tribes.setdefault(team, _PurgeTribeRead(
+            targeting_team=team, tribe_name=tribe_name or None, servers=[],
+            last_login=str(last_login) if last_login else None, pending=bool(pending),
+        ))
+        tribe.servers.append(server)
+
+    if tribes:
+        gone_eos = {
+            r[1] for r in (await db.execute(text(
+                "SELECT discord_user_id, eos_id FROM arkmaniagest_discord_accounts "
+                "WHERE eos_id IS NOT NULL"
+            ))).fetchall() if str(r[0]) in gone
+        }
+        others = (await plugin_db.execute(
+            text(
+                "SELECT DISTINCT pt.targeting_team, pt.eos_id, "
+                f"{resolved_name_sql('p.Giocatore', 'h.player_name')} "
+                "FROM ARKM_player_tribes pt "
+                "LEFT JOIN Players p ON p.EOS_Id = pt.eos_id "
+                "LEFT JOIN ARKM_players h ON h.eos_id = pt.eos_id "
+                "WHERE pt.targeting_team IN :teams AND pt.eos_id <> :e "
+                f"AND {_CURRENT_TEAM_SQL}"
+            ).bindparams(bindparam("teams", expanding=True)),
+            {"teams": list(tribes), "e": eos_id},
+        )).fetchall()
+        for team, other_eos, name in others:
+            if other_eos not in gone_eos:
+                tribes[team].blocked_by.append(name or other_eos)
+
+    online = (await plugin_db.execute(
+        text("SELECT 1 FROM ARKM_sessions WHERE eos_id = :e LIMIT 1"), {"e": eos_id},
+    )).first() is not None
+    return _PurgePreviewRead(eos_id=eos_id, online=online, tribes=list(tribes.values()))
+
+
+@router.get(
+    "/accounts/{discord_user_id}/purge",
+    response_model=_PurgePreviewRead,
+    dependencies=[Depends(require_admin)],
+)
+async def preview_gone_player_purge(
+    discord_user_id: str,
+    db: AsyncSession = Depends(get_db),
+    plugin_db: AsyncSession = Depends(get_plugin_db),
+):
+    """What POST on the same path can queue, and which tribes it refuses."""
+    return await _gone_player_tribes(db, plugin_db, discord_user_id)
+
+
+@router.post("/accounts/{discord_user_id}/purge")
+async def queue_gone_player_purge(
+    discord_user_id: str,
+    body: _PurgeRequest,
+    request: Request,
+    admin: dict = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    plugin_db: AsyncSession = Depends(get_plugin_db),
+):
+    """
+    Queue the player's tribes in ``ARKM_decay_pending``; the DecayManager
+    purge destroys them.  Every check of the preview runs again here.  A
+    login of any member before the purge takes the tribe out of the queue.
+    """
+    preview = await _gone_player_tribes(db, plugin_db, discord_user_id)
+    if preview.online:
+        raise HTTPException(status_code=409, detail="The player is online right now.")
+    wanted = set(body.targeting_teams)
+    queued = [
+        tr.targeting_team for tr in preview.tribes
+        if tr.targeting_team in wanted and not tr.blocked_by
+    ]
+    if not queued:
+        raise HTTPException(status_code=409, detail="No tribe of this player can be purged.")
+    for team in queued:
+        await schedule_tribe_purge(team, reason="manual", db=plugin_db)
+    await audit_event(db, action="discord.purge_queue", username=admin["sub"],
+                      detail=f"discord {discord_user_id} eos {preview.eos_id} teams {queued}",
+                      request=request)
+    return {"queued": queued}
+
 
 def _require_bot_ready() -> tuple[str, str]:
     """

@@ -92,7 +92,6 @@ export default function PlayersPage({ currentUser }: Props) {
   });
   const ban = useBanPlayer({ selectedPlayer: detail.selectedPlayer, toast, t });
   const wipe = useCharacterWipe({
-    selectedPlayer: detail.selectedPlayer,
     toast,
     confirm,
     t,
@@ -276,7 +275,10 @@ export default function PlayersPage({ currentUser }: Props) {
               maps={maps}
               groups={data.groups}
               syncContainers={data.syncContainers}
-              onOpenWipe={wipe.openWipeModal}
+              onOpenWipe={() => {
+                const player = detail.selectedPlayer;
+                if (player) void wipe.openWipeModal({ name: player.name, eos_id: player.eos_id });
+              }}
             />
           ) : (
             <Card title={t("players.detail.loadingTitle")}>
