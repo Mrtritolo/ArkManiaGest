@@ -80,6 +80,8 @@ export function usePurgeActions({ loadData, setError }: Args) {
         total: res.data.instances_total,
         failed: res.data.instances_failed,
       }))
+      if (res.data.empty_tribes_dropped > 0)
+        toast.success(t('decay.emptyTribesDropped', { n: res.data.empty_tribes_dropped }))
       await loadData()
     } catch (e: unknown) {
       setError(extractError(e, t('decay.runPurgeFailed')))

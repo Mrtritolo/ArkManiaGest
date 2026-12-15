@@ -86,7 +86,7 @@ export default function AccountsTab() {
   const [linkAppUserFor, setLinkAppUserFor] = useState<DiscordAccount | null>(null);
   const [linkEosFor, setLinkEosFor] = useState<DiscordAccount | null>(null);
   const [purgeFor, setPurgeFor] = useState<DiscordAccount | null>(null);
-  const wipe = useCharacterWipe({ toast, confirm, t, onWiped: () => {} });
+  const wipe = useCharacterWipe({ toast, confirm, t, onWiped: () => {}, withShop: true });
 
   useEffect(() => {
     refresh();
@@ -389,6 +389,7 @@ export default function AccountsTab() {
         preview={wipe.wipePreview}
         loading={wipe.wipeLoading}
         wiping={wipe.wiping}
+        withShop={wipe.withShop}
         onClose={wipe.close}
         onConfirm={wipe.confirmWipe}
       />

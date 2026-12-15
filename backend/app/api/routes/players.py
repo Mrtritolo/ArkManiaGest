@@ -19,13 +19,14 @@ import shlex
 from typing import Callable, List, Optional
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, or_, update, text
 
+from app.core.audit import audit_event
 from app.core.auth import require_admin, require_operator
-from app.db.session import get_plugin_db
+from app.db.session import get_db, get_plugin_db
 from app.db.models.ark import Player, ArkShopPlayer, PermissionGroup, TribePermission
 from app.core.store import get_machine_sync, get_containers_map_sync
 from app.ssh.manager import SSHManager
@@ -1499,7 +1500,12 @@ def _delete_character_files_sync(
 @router.delete("/{eos_id}/character-files", dependencies=[Depends(require_admin)])
 async def delete_character_files_for_eos(
     eos_id: str,
+    request: Request,
+    delete_shop: bool = Query(
+        False, description="Also delete the ArkShopPlayers row (points and kits)."),
     db: AsyncSession = Depends(get_plugin_db),
+    panel_db: AsyncSession = Depends(get_db),
+    admin: dict = Depends(require_admin),
 ):
     """
     Wipe every ``<eos_id>.arkprofile`` file across every container's
@@ -1513,12 +1519,12 @@ async def delete_character_files_for_eos(
         are removed -- the row is recreated by the Permissions plugin
         at next login with the default group.
 
-    The ``ArkShopPlayers`` row is intentionally NOT removed: shop
-    points are usually meant to survive a character wipe.  Wipe that
-    separately if needed.
+    The ``ArkShopPlayers`` row is kept unless *delete_shop* is set: shop
+    points usually survive a character wipe.  The Discord accounts page sets
+    it, for players who left the guild; the points go in the audit log.
 
     Returns: { eos_id, total_deleted, deleted: [...], db_row_removed,
-    errors: [...] }
+    shop_points_removed, errors: [...] }
     """
     containers_map = await asyncio.to_thread(get_containers_map_sync)
     if not containers_map or not containers_map.get("machines"):
@@ -1550,6 +1556,23 @@ async def delete_character_files_for_eos(
     except Exception as exc:                                       # noqa: BLE001
         errors.append(f"DELETE Players row failed: {type(exc).__name__}: {exc}")
 
+    # None when no ArkShopPlayers row was deleted.
+    shop_points_removed: Optional[int] = None
+    if delete_shop:
+        try:
+            points = (await db.execute(
+                text("SELECT Points FROM ArkShopPlayers WHERE EosId = :eos FOR UPDATE"),
+                {"eos": eos_clean},
+            )).first()
+            if points is not None:
+                await db.execute(
+                    text("DELETE FROM ArkShopPlayers WHERE EosId = :eos"),
+                    {"eos": eos_clean},
+                )
+                shop_points_removed = int(points[0] or 0)
+        except Exception as exc:                                   # noqa: BLE001
+            errors.append(f"DELETE ArkShopPlayers row failed: {type(exc).__name__}: {exc}")
+
     # The new survivor will have another name: with Login.BlockMultiCharacter
     # on, the old registered name would kick it on every join.
     try:
@@ -1560,11 +1583,18 @@ async def delete_character_files_for_eos(
     except Exception as exc:                                       # noqa: BLE001
         errors.append(f"Reset of ARKM_players.character_name failed: {type(exc).__name__}: {exc}")
 
+    if delete_shop:
+        await audit_event(
+            panel_db, action="player.wipe_with_shop", username=admin["sub"],
+            detail=f"eos {eos_clean}: {len(deleted)} files, shop points {shop_points_removed}",
+            request=request)
+
     return {
         "eos_id":          eos_clean,
         "total_deleted":   len(deleted),
         "deleted":         deleted,
         "db_row_removed":  db_row_removed,
+        "shop_points_removed": shop_points_removed,
         "errors":          errors,
     }
 

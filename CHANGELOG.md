@@ -7,6 +7,23 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.24.1] - 2026-12-15
+
+### Changed
+
+- **Discord accounts: deleting the character of a player who left also deletes
+  the `ArkShopPlayers` row** (points and kits), even when no file is left. The
+  points removed go in the audit log. The players page still keeps the row.
+
+### Fixed
+
+- **Decay: expired tribes with nothing left on the maps stayed listed forever.**
+  After a purge that succeeded on every map, the panel drops the tribes expired
+  for over 4 hours that the scan never queued.
+- **Decay: tribes were queued on retired maps too.** No server ever consumed
+  those rows, and they kept the "Now" button disabled. Tribes are now queued
+  only on maps with a heartbeat in the last 30 days; the purge removes the rest.
+
 ## [4.24.0] - 2026-12-15
 
 ### Added

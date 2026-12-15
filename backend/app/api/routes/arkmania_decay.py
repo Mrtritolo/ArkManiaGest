@@ -18,7 +18,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 
 from app.core.auth import require_admin, require_operator
 from app.core.store import (
@@ -54,6 +54,52 @@ def _purge_summary(results: list[dict]) -> dict:
         "instances_failed":  sum(1 for r in results if r.get("status") in ("failed", "skipped")),
         "instances_aborted": aborted,
     }
+
+
+# Maps with a recent heartbeat.  ARKM_servers also keeps retired maps: a queue
+# row for one of those is never consumed, and any queued tribe blocks /purge-tribe.
+_LIVE_SERVERS_SQL = (
+    "SELECT server_key FROM ARKM_servers "
+    "WHERE last_heartbeat > NOW() - INTERVAL 30 DAY"
+)
+
+
+async def _drop_finished_tribes(db: AsyncSession) -> int:
+    """
+    After a cluster-wide purge, drop what the plugin leaves behind: queue rows
+    of retired maps, and expired tribes that own nothing.  The plugin removes a
+    tribe only when it destroyed something of it, so an empty one stays listed
+    as expired forever.
+
+    The plugin's scan queues every expired tribe that still owns something, so
+    expired for hours and not queued means empty.  Both state rows go, as in
+    the plugin's own purge: if an actor was missed, the next scan flags it as
+    orphaned.
+
+    shortcut: 4 hours is two scans at the default DecayManager.ScanIntervalHours;
+    read the setting if it is ever raised.
+    """
+    live = [r[0] for r in (await db.execute(text(_LIVE_SERVERS_SQL))).fetchall()]
+    if live:
+        await db.execute(
+            text("DELETE FROM ARKM_decay_pending WHERE server_key NOT IN :live")
+            .bindparams(bindparam("live", expanding=True)),
+            {"live": live},
+        )
+    teams = [r[0] for r in (await db.execute(text(
+        "SELECT d.targeting_team FROM ARKM_tribe_decay d "
+        "LEFT JOIN ARKM_decay_pending p ON p.targeting_team = d.targeting_team "
+        "WHERE d.expire_time < NOW() - INTERVAL 4 HOUR AND p.targeting_team IS NULL"
+    ))).fetchall()]
+    if teams:
+        for table in ("ARKM_tribe_decay", "ARKM_player_tribes"):
+            await db.execute(
+                text(f"DELETE FROM {table} WHERE targeting_team IN :teams")
+                .bindparams(bindparam("teams", expanding=True)),
+                {"teams": teams},
+            )
+    await db.commit()
+    return len(teams)
 
 
 async def _dispatch_purge_to_instances(
@@ -558,7 +604,7 @@ async def schedule_tribe_purge(
     """
     Schedule a single tribe for destruction on every active server.
 
-    Inserts one ``ARKM_decay_pending`` row per ``ARKM_servers`` entry
+    Inserts one ``ARKM_decay_pending`` row per live ``ARKM_servers`` entry
     (the plugin's purge sweep walks per-map actors, so each map needs its
     own pending row).  Existing rows for that ``(targeting_team,
     server_key)`` pair are left untouched -- the INSERT IGNORE pattern
@@ -566,12 +612,12 @@ async def schedule_tribe_purge(
     """
     # 1. Pull the current cluster server list -- the plugin only acts on
     #    servers that have a matching ARKM_servers entry.
-    servers_res = await db.execute(text("SELECT server_key FROM ARKM_servers"))
+    servers_res = await db.execute(text(_LIVE_SERVERS_SQL))
     server_keys = [r[0] for r in servers_res.fetchall() if r[0]]
     if not server_keys:
         raise HTTPException(
             status_code=409,
-            detail="No servers registered in ARKM_servers; nothing to schedule.",
+            detail="No map sent a heartbeat in the last 30 days; nothing to schedule.",
         )
 
     inserted = 0
@@ -650,6 +696,7 @@ async def run_dm_purge(
         ),
     ),
     panel_db: AsyncSession = Depends(get_db),
+    plugin_db: AsyncSession = Depends(get_plugin_db),
     user: dict = Depends(require_admin),
 ):
     """
@@ -668,7 +715,11 @@ async def run_dm_purge(
         instance_id_filter=instance_id,
         user=user,
     )
-    return {**_purge_summary(results), "results": results}
+    summary = _purge_summary(results)
+    dropped = 0
+    if instance_id is None and summary["instances_ok"] == summary["instances_total"] > 0:
+        dropped = await _drop_finished_tribes(plugin_db)
+    return {**summary, "empty_tribes_dropped": dropped, "results": results}
 
 
 @router.post("/purge-tribe/{targeting_team}", dependencies=[Depends(require_admin)])
@@ -720,12 +771,12 @@ async def purge_single_tribe(
         )
 
     # Phase 1: schedule on every server known to the plugin DB.
-    server_rows = await plugin_db.execute(text("SELECT server_key FROM ARKM_servers"))
+    server_rows = await plugin_db.execute(text(_LIVE_SERVERS_SQL))
     server_keys = [r[0] for r in server_rows.fetchall() if r[0]]
     if not server_keys:
         raise HTTPException(
             status_code=409,
-            detail="No servers registered in ARKM_servers; nothing to schedule.",
+            detail="No map sent a heartbeat in the last 30 days; nothing to schedule.",
         )
 
     inserted = 0

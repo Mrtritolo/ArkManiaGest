@@ -17,6 +17,8 @@ export interface WipeCharacterModalProps {
   preview: WipePreview | null;
   loading: boolean;
   wiping: boolean;
+  /** The ArkShop row goes too: there is something to delete even with no file. */
+  withShop?: boolean;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -27,6 +29,7 @@ export function WipeCharacterModal({
   preview,
   loading,
   wiping,
+  withShop = false,
   onClose,
   onConfirm,
 }: WipeCharacterModalProps) {
@@ -47,19 +50,19 @@ export function WipeCharacterModal({
           <Button
             variant="danger"
             icon={Skull}
-            disabled={loading || !preview || preview.total_files === 0}
+            disabled={loading || !preview || (preview.total_files === 0 && !withShop)}
             loading={wiping}
             loadingLabel={t("players.wipe.deleting")}
             onClick={onConfirm}
           >
-            {t("players.wipe.confirm", { n: preview?.total_files ?? 0 })}
+            {t(withShop ? "players.wipe.confirmShop" : "players.wipe.confirm", { n: preview?.total_files ?? 0 })}
           </Button>
         </>
       }
     >
       <div className="l-stack">
         <Alert tone="danger" title={t("players.wipe.title")}>
-          {t("players.wipe.intro")}
+          {t(withShop ? "players.wipe.introShop" : "players.wipe.intro")}
         </Alert>
 
         <dl className="ui-dl">

@@ -700,16 +700,21 @@ export const playersApi = {
    * Wipe every .arkprofile for an EOS across the cluster (cluster-wide
    * character delete).  Destructive: the player respawns as a brand-new
    * character on next login.  The matching Players row is removed too
-   * (`db_row_removed`); the ArkShopPlayers row is kept.
+   * (`db_row_removed`); the ArkShopPlayers row only with `deleteShop`.
    */
-  deleteCharacterFiles: (eos_id: string) =>
+  deleteCharacterFiles: (eos_id: string, deleteShop = false) =>
     api.delete<{
       eos_id:          string;
       total_deleted:   number;
       deleted:         Array<{ path: string; container: string; machine_id: number }>;
       db_row_removed:  boolean;
+      /** Points of the deleted ArkShopPlayers row; null when none was deleted. */
+      shop_points_removed: number | null;
       errors:          string[];
-    }>(`/players/${eos_id}/character-files`, { timeout: LIFECYCLE_TIMEOUT }),
+    }>(`/players/${eos_id}/character-files`, {
+      params: { delete_shop: deleteShop },
+      timeout: LIFECYCLE_TIMEOUT,
+    }),
 
   /** Clear the cluster character name Login.BlockMultiCharacter checks. */
   resetRegisteredCharacter: (eos_id: string) =>
@@ -1747,6 +1752,8 @@ export const arkDecayApi = {
    */
   runPurge: (instanceId?: number) =>
     api.post<{
+      /** Expired tribes with nothing left on any map, removed from the list. */
+      empty_tribes_dropped: number;
       instances_total:  number;
       instances_ok:     number;
       instances_failed: number;
