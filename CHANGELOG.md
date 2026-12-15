@@ -7,6 +7,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.22.0] - 2026-12-15
+
+### Added
+
+- **Online players: Discord column.** Each connected player shows the same
+  Discord chip as the players list; clicking it opens the direct-message
+  dialog. Admins only, like the list: the linked accounts endpoint is
+  admin-only, so for other roles the column is not shown.
+
 ## [4.21.0] - 2026-12-11
 
 ### Added

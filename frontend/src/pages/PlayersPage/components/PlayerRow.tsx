@@ -6,8 +6,8 @@
  */
 import { useTranslation } from "react-i18next";
 import { Calendar, CircleOff, Clock, Home, Star } from "lucide-react";
-import { Avatar, Badge, Button, Checkbox } from "../../../components/ui";
-import DiscordIcon from "../../../components/DiscordIcon";
+import { Avatar, Badge, Checkbox } from "../../../components/ui";
+import DiscordChip from "../../../components/DiscordChip";
 import { fmtDate } from "../../../utils/format";
 import type { DiscordAccount } from "../../../services/api";
 import type { PlayerListItem } from "../../../types";
@@ -38,8 +38,6 @@ export function PlayerRow({
   const fixed = parseFixedGroups(player.permission_groups);
   const timed = parseTimedChips(player.timed_permission_groups);
   const ago = fmtLoginAgo(player.last_login, t);
-  const discordName =
-    discordAccount?.discord_global_name ?? discordAccount?.discord_username ?? t("players.discord.linked");
 
   return (
     <tr
@@ -68,20 +66,7 @@ export function PlayerRow({
           >
             {name}
           </button>
-          {discordAccount && (
-            <Button
-              size="sm"
-              aria-label={t("players.discord.chipAria", { name: discordName })}
-              title={t("players.discord.chipTitle")}
-              onClick={e => {
-                e.stopPropagation();
-                onOpenDiscordChip(discordAccount);
-              }}
-            >
-              <DiscordIcon size={12} />
-              {discordName}
-            </Button>
-          )}
+          {discordAccount && <DiscordChip account={discordAccount} onOpen={onOpenDiscordChip} />}
         </div>
       </td>
       <td>

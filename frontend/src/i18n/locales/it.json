@@ -690,6 +690,7 @@
     "emptyCluster": "Il cluster è attualmente vuoto",
     "table": {
       "player": "Giocatore",
+      "discord": "Discord",
       "server": "Server",
       "map": "Mappa",
       "duration": "Durata",

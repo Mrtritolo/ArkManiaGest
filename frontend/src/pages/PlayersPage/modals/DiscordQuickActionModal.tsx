@@ -1,6 +1,7 @@
 /**
  * DiscordQuickActionModal — DM a linked Discord account, or jump to the full
- * Discord settings page. Opens from the Discord chip on a player row.
+ * Discord settings page. Opens from the Discord chip on a row of the players and
+ * online players tables.
  */
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -14,7 +15,7 @@ import type { PlayerListItem } from "../../../types";
 const DM_MAX = 2000;
 
 export interface DiscordQuickActionTarget {
-  player: PlayerListItem;
+  player: Pick<PlayerListItem, "eos_id" | "name">;
   account: DiscordAccount;
 }
 

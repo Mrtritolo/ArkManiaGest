@@ -8,9 +8,14 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Users, RefreshCw, Globe } from 'lucide-react'
-import { arkmaniaApi } from '../services/api'
+import { arkmaniaApi, discordApi, type DiscordAccount } from '../services/api'
 import { extractError } from '../utils/errors'
 import type { AuthUser } from '../types'
+import DiscordChip from '../components/DiscordChip'
+import {
+  DiscordQuickActionModal,
+  type DiscordQuickActionTarget,
+} from './PlayersPage/modals/DiscordQuickActionModal'
 import {
   Alert,
   Button,
@@ -23,6 +28,7 @@ import {
   Switch,
   Table,
   TableMessageRow,
+  useToast,
 } from '../components/ui'
 
 interface OnlinePlayer {
@@ -66,6 +72,7 @@ interface Props {
 
 export default function OnlinePlayersPage(_props: Props) {
   const { t } = useTranslation()
+  const toast = useToast()
   const [players, setPlayers]     = useState<OnlinePlayer[]>([])
   const [servers, setServers]     = useState<ServerStat[]>([])
   const [totalOnline, setTotalOnline]     = useState(0)
@@ -76,6 +83,10 @@ export default function OnlinePlayersPage(_props: Props) {
   const [filterServer, setFilterServer] = useState<string>('all')
   const [lastUpdate, setLastUpdate]     = useState<Date | null>(null)
   const [autoRefresh, setAutoRefresh]   = useState(true)
+  // null = links not available to this user (admin-only endpoint): no column.
+  const [discordByEos, setDiscordByEos] = useState<Map<string, DiscordAccount> | null>(null)
+  const [discordTarget, setDiscordTarget] = useState<DiscordQuickActionTarget | null>(null)
+  const columnCount = discordByEos ? 6 : 5
 
   const loadData = useCallback(async (silent = false): Promise<void> => {
     if (!silent) setLoading(true)
@@ -100,6 +111,14 @@ export default function OnlinePlayersPage(_props: Props) {
   }, [t])
 
   useEffect(() => { loadData() }, [loadData])
+
+  useEffect(() => {
+    discordApi.accounts()
+      .then(res => setDiscordByEos(new Map(
+        res.data.flatMap(a => a.eos_id ? [[a.eos_id, a] as const] : []),
+      )))
+      .catch(() => { /* operators and viewers get 403: the column stays hidden */ })
+  }, [])
 
   useEffect(() => {
     if (!autoRefresh) return
@@ -192,6 +211,7 @@ export default function OnlinePlayersPage(_props: Props) {
           <thead>
             <tr>
               <th scope="col">{t('onlinePlayers.table.player')}</th>
+              {discordByEos && <th scope="col">{t('onlinePlayers.table.discord')}</th>}
               <th scope="col">{t('onlinePlayers.table.server')}</th>
               <th scope="col">{t('onlinePlayers.table.map')}</th>
               <th scope="col" className="u-text-end">{t('onlinePlayers.table.duration')}</th>
@@ -200,11 +220,11 @@ export default function OnlinePlayersPage(_props: Props) {
           </thead>
           <tbody>
             {loading ? (
-              <TableMessageRow colSpan={5}>
+              <TableMessageRow colSpan={columnCount}>
                 <Spinner block label={t('onlinePlayers.loading')} />
               </TableMessageRow>
             ) : filteredPlayers.length === 0 ? (
-              <TableMessageRow colSpan={5}>
+              <TableMessageRow colSpan={columnCount}>
                 <EmptyState
                   icon={Users}
                   title={t('onlinePlayers.emptyTitle')}
@@ -217,7 +237,9 @@ export default function OnlinePlayersPage(_props: Props) {
                   }
                 />
               </TableMessageRow>
-            ) : filteredPlayers.map(p => (
+            ) : filteredPlayers.map(p => {
+              const discord = discordByEos?.get(p.eos_id)
+              return (
               <tr key={p.eos_id}>
                 <td>
                   <div className="ui-cell-2">
@@ -225,6 +247,19 @@ export default function OnlinePlayersPage(_props: Props) {
                     <span className="u-mono">{p.eos_id}</span>
                   </div>
                 </td>
+                {discordByEos && (
+                  <td>
+                    {discord ? (
+                      <DiscordChip
+                        account={discord}
+                        onOpen={account => setDiscordTarget({
+                          player: { eos_id: p.eos_id, name: p.player_name },
+                          account,
+                        })}
+                      />
+                    ) : <NotAvailable />}
+                  </td>
+                )}
                 <td>{p.server_name}</td>
                 <td>{formatMapName(p.map_name) || <NotAvailable />}</td>
                 <td className="u-text-end u-num u-mono">
@@ -236,10 +271,18 @@ export default function OnlinePlayersPage(_props: Props) {
                     : <NotAvailable />}
                 </td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </Table>
       </Card>
+
+      <DiscordQuickActionModal
+        target={discordTarget}
+        onClose={() => setDiscordTarget(null)}
+        onSent={message => toast.success(message)}
+        onError={message => toast.error(message)}
+      />
     </div>
   )
 }
