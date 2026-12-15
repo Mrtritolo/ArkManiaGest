@@ -7,6 +7,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.23.0] - 2026-12-15
+
+### Removed
+
+- **ServerForge page and its menu entry.** The game servers no longer run
+  under ServerForge, whose API reports both machines offline and every
+  container stopped. The dashboard "Servers online" tile now opens the
+  server registry. The machine import and the `/sf` endpoints are unchanged.
+
 ## [4.22.0] - 2026-12-15
 
 ### Added

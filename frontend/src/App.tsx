@@ -75,7 +75,6 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const DatabaseSettingsPage = lazy(() => import("./pages/DatabaseSettingsPage"));
 const MachinesPage = lazy(() => import("./pages/MachinesPage"));
 const GeneralSettingsPage = lazy(() => import("./pages/GeneralSettingsPage"));
-const ServerForgePage = lazy(() => import("./pages/ServerForgePage"));
 const ClusterSyncPage = lazy(() => import("./pages/ClusterSyncPage"));
 const HardeningPage = lazy(() => import("./pages/HardeningPage"));
 const PlayersPage = lazy(() => import("./pages/PlayersPage"));
@@ -288,7 +287,6 @@ function AppShell({ currentUser, onLogout }: ShellProps) {
               <Route path="/me" element={<PlayerDashboardPage embedded />} />
               {/* Marketplace inside admin layout (embedded) */}
               <Route path="/market" element={<MarketPage embedded currentUser={currentUser} />} />
-              <Route path="/serverforge" element={<ServerForgePage currentUser={currentUser} />} />
               <Route path="/online" element={<OnlinePlayersPage currentUser={currentUser} />} />
               <Route path="/players" element={<PlayersPage currentUser={currentUser} />} />
               {/* /containers is no longer a sidebar entry; the new

@@ -165,7 +165,7 @@ export default function DashboardPage({ currentUser }: Props) {
           meta={onlineFailed ? t('dashboard.card.loadFailed') : undefined}
           metaTone={onlineFailed ? 'danger' : undefined}
           loading={loading}
-          href="/serverforge"
+          href="/servers-manager"
         />
         <StatTile
           label={t('dashboard.stat.sshMachines')}

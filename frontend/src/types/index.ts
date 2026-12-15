@@ -158,58 +158,6 @@ export interface SSHTestResult {
 // ServerForge
 // ---------------------------------------------------------------------------
 
-export interface SFMachine {
-  id: number;
-  hostname: string | null;
-  ip_address: string | null;
-  status: string;
-  os: string;
-  cpu_usage_percent: string | null;
-  ram_usage_percent: string | null;
-  ram_total_gb: string | null;
-  ram_used_gb: string | null;
-  disk_usage_percent: string | null;
-  disk_total_gb: string | null;
-  disk_used_gb: string | null;
-  location: string;
-  containers_count: number;
-  clusters_count: number;
-  is_owner: boolean;
-}
-
-export interface SFContainer {
-  id: number;
-  label: string | null;
-  container_name: string;
-  status: string;
-  server_port: number | null;
-  rcon_port: number | null;
-  max_players: number | null;
-  map_name: string | null;
-  uptime: number;
-  formatted_uptime: string;
-  build_id: number | null;
-  update_available: boolean;
-  auto_update: boolean;
-  machine: { id: number; hostname: string; ip_address: string } | null;
-  game: { id: number; name: string } | null;
-  cluster: { id: number; name: string } | null;
-  owner: { id: number; name: string } | null;
-  current_live_stats: unknown | null;
-  is_owner: boolean;
-  permissions: string[];
-}
-
-export interface SFCluster {
-  id: number;
-  name: string;
-  cluster_id: string | null;
-  sync_enabled: boolean;
-  machine: { id: number; hostname: string; ip_address: string } | null;
-  containers_count: number;
-  sync_members_count: number;
-}
-
 export interface SFImportPreview {
   sf_id: number;
   hostname: string;

@@ -32,9 +32,6 @@ import type {
   SSHMachineCreate,
   SSHMachineUpdate,
   SSHTestResult,
-  SFMachine,
-  SFContainer,
-  SFCluster,
   SFImportPreview,
   SFImportRequest,
   PlayerListItem,
@@ -560,22 +557,6 @@ export const systemUpdateApi = {
 export const sfApi = {
   getConfig: () =>
     api.get<{ has_token: boolean; base_url: string }>("/sf/config"),
-  updateConfig: (token: string, base_url?: string) =>
-    api.put("/sf/config", { token, base_url }),
-  testToken: () =>
-    api.post<{ success: boolean; message: string }>("/sf/config/test"),
-
-  machines: () =>
-    api.get<{ success: boolean; data: SFMachine[]; total_count: number }>("/sf/machines"),
-
-  containers: () =>
-    api.get<{ success: boolean; data: SFContainer[]; total_count: number }>("/sf/containers"),
-  startContainer: (id: number) => api.post(`/sf/containers/${id}/start`),
-  stopContainer: (id: number) => api.post(`/sf/containers/${id}/stop`),
-  restartContainer: (id: number) => api.post(`/sf/containers/${id}/restart`),
-
-  clusters: () =>
-    api.get<{ success: boolean; data: SFCluster[]; total_count: number }>("/sf/clusters"),
 
   previewImport: () =>
     api.get<{ machines: SFImportPreview[]; total: number }>("/sf/machines/preview-import"),

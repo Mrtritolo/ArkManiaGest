@@ -31,7 +31,6 @@
     "arkmaniaConfig": "ArkMania Config",
     "arkshop": "ArkShop",
     "gameConfig": "Game Config",
-    "serverForge": "ServerForge",
     "eventLog": "Event Log",
     "users": "Users",
     "database": "Database",
@@ -2366,97 +2365,6 @@
     "deleteConfirm": "Delete server",
     "deleteNamed": "Delete {{name}}",
     "editNamed": "Edit {{name}}"
-  },
-  "serverForge": {
-    "heading": "ServerForge",
-    "tokenSubtitle": "Configure the API token to connect to ServerForge",
-    "tokenCardTitle": "API Token",
-    "tokenCardBody": "Enter the Bearer Token from your ServerForge account. You can find it in the API section of the ServerForge dashboard. The token is stored encrypted in the local vault.",
-    "tokenLabel": "Bearer Token",
-    "tokenPlaceholder": "Paste your token here...",
-    "tokenSaving": "Saving...",
-    "tokenSaveTest": "Save and Test Token",
-    "loading": "Loading…",
-    "loadingServers": "Loading servers…",
-    "subtitle": "{{total}} servers · {{running}} running · {{stopped}} stopped",
-    "updatesBadge": "{{count}} updates",
-    "autoRefresh": "Auto-refresh 30s",
-    "refreshLoading": "Loading…",
-    "refresh": "Refresh",
-    "tabs": {
-      "containers": "Game Servers ({{count}})",
-      "machines": "Machines ({{count}})",
-      "clusters": "Clusters ({{count}})"
-    },
-    "empty": {
-      "noServers": "No servers found",
-      "noMachines": "No machines on this ServerForge account",
-      "noClusters": "No clusters on this ServerForge account"
-    },
-    "machine": {
-      "locationCount": "{{location}} · {{count}} containers",
-      "ipLabel": "IP:",
-      "osLabel": "OS: {{os}}",
-      "locationLabel": "Location: {{location}}",
-      "countsLine": "{{containers}} containers, {{clusters}} clusters",
-      "fallback": "Machine #{{id}}"
-    },
-    "container": {
-      "mapFallback": "N/A",
-      "portLabel": "Port",
-      "rconLabel": "RCON",
-      "uptimeLabel": "Uptime",
-      "playersLabel": "Players",
-      "updateAvailable": "Update available",
-      "clusterLine": "Cluster: {{name}}",
-      "start": "▶ Start",
-      "restart": "↻ Restart",
-      "stop": "■ Stop",
-      "pending": "...",
-      "startLabel": "Start",
-      "restartLabel": "Restart",
-      "stopLabel": "Stop",
-      "working": "Working…"
-    },
-    "cluster": {
-      "serverCount": "{{count}} servers",
-      "syncActive": "Sync active",
-      "hostLabel": "Host: {{host}}"
-    },
-    "editTokenBtn": "Edit ServerForge Token",
-    "gauge": {
-      "placeholder": "--",
-      "disk": "Disk",
-      "percent": "{{value}} %",
-      "aria": {
-        "cpu": "CPU usage of {{host}}",
-        "ram": "RAM usage of {{host}}",
-        "disk": "Disk usage of {{host}}"
-      }
-    },
-    "confirm": {
-      "start": "Start server \"{{label}}\"?",
-      "stop": "Stop server \"{{label}}\"?",
-      "restart": "Restart server \"{{label}}\"?",
-      "body": "Every player connected to \"{{label}}\" is disconnected."
-    },
-    "action": {
-      "startSent": "Start sent for \"{{label}}\"",
-      "stopSent": "Stop sent for \"{{label}}\"",
-      "restartSent": "Restart sent for \"{{label}}\""
-    },
-    "errorPrefix": "Error: {{detail}}",
-    "ipFallback": "N/A",
-    "tokenAdminOnly": "Only an administrator can configure the ServerForge token.",
-    "loadFailed": "ServerForge could not be reached",
-    "actionFailed": "The command could not be sent to ServerForge.",
-    "tokenSaveFailed": "The token could not be saved.",
-    "tabsLabel": "ServerForge sections",
-    "tab": {
-      "containers": "Game servers",
-      "machines": "Machines",
-      "clusters": "Clusters"
-    }
   },
   "sqlConsole": {
     "heading": "SQL Console",
