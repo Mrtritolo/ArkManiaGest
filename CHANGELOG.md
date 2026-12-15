@@ -7,6 +7,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.24.2] - 2026-12-15
+
+### Fixed
+
+- **On/off switches sit next to their own label.** The switch was pushed to the
+  far end of its column, against the next label, so the last one of a row looked
+  like it had none (plugin configuration, server settings).
+
 ## [4.24.1] - 2026-12-15
 
 ### Changed

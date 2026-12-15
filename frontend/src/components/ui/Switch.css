@@ -31,6 +31,8 @@
 
   .ui-switch {
     position: relative;
+    /* Before its label: at the end of a grid cell it read as the next cell's. */
+    order: -1;
     flex-shrink: 0;
     width: var(--switch-w);
     height: var(--switch-h);
