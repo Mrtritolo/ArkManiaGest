@@ -27,6 +27,7 @@ from sqlalchemy import select, func, or_, update, text
 from app.core.audit import audit_event
 from app.core.auth import require_admin, require_operator
 from app.db.session import get_db, get_plugin_db
+from app.discord import store as dc_store
 from app.db.models.ark import Player, ArkShopPlayer, PermissionGroup, TribePermission
 from app.core.store import get_machine_sync, get_containers_map_sync
 from app.ssh.manager import SSHManager
@@ -1497,31 +1498,36 @@ def _delete_character_files_sync(
     return deleted, errors
 
 
+# Every row that makes the player exist: list, permissions, shop, profile, tribes.
+# Not here on purpose: bans and mutes, which must outlive the player, and the
+# market, order and event history.
+_PLAYER_ROWS = (
+    ("Players", "EOS_Id"),
+    ("ArkShopPlayers", "EosId"),
+    ("ARKM_players", "eos_id"),
+    ("ARKM_player_tribes", "eos_id"),
+)
+
+
 @router.delete("/{eos_id}/character-files", dependencies=[Depends(require_admin)])
 async def delete_character_files_for_eos(
     eos_id: str,
     request: Request,
-    delete_shop: bool = Query(
-        False, description="Also delete the ArkShopPlayers row (points and kits)."),
     db: AsyncSession = Depends(get_plugin_db),
     panel_db: AsyncSession = Depends(get_db),
     admin: dict = Depends(require_admin),
 ):
     """
-    Wipe every ``<eos_id>.arkprofile`` file across every container's
-    SavedArks directory AND drop the matching ``Players`` row from the
-    plugin DB.
+    Delete a player: every ``<eos_id>.arkprofile`` file across every
+    container's SavedArks directory, then their rows in ``_PLAYER_ROWS`` and
+    the link from their Discord account (the account itself stays).
 
-    Destructive!  After this:
-      * The player's character is gone from every map of the cluster.
-      * Their next login spawns them as a brand-new character.
-      * Their permissions / "Giocatore" name in the ``Players`` table
-        are removed -- the row is recreated by the Permissions plugin
-        at next login with the default group.
+    Destructive!  The next login creates a brand-new character with the
+    default permissions, no shop points and no Discord link.
 
-    The ``ArkShopPlayers`` row is kept unless *delete_shop* is set: shop
-    points usually survive a character wipe.  The Discord accounts page sets
-    it, for players who left the guild; the points go in the audit log.
+    The rows go only when every file went: without them the player leaves
+    the list, and the operator could not retry.  The shop points go in the
+    audit log.
 
     Returns: { eos_id, total_deleted, deleted: [...], db_row_removed,
     shop_points_removed, errors: [...] }
@@ -1542,52 +1548,43 @@ async def delete_character_files_for_eos(
         _delete_character_files_sync, containers_map, eos_clean
     )
 
-    # Remove the matching Players row so wiping a character also clears
-    # the in-DB profile (permissions, Giocatore display name).  Done
-    # AFTER the file wipe so we don't drop the row on a partial failure
-    # that left files behind on disk.
     db_row_removed = False
-    try:
-        res = await db.execute(
-            text("DELETE FROM Players WHERE EOS_Id = :eos"),
-            {"eos": eos_clean},
-        )
-        db_row_removed = (res.rowcount or 0) > 0
-    except Exception as exc:                                       # noqa: BLE001
-        errors.append(f"DELETE Players row failed: {type(exc).__name__}: {exc}")
-
     # None when no ArkShopPlayers row was deleted.
     shop_points_removed: Optional[int] = None
-    if delete_shop:
+    if errors:
+        errors.append("Player data kept: some files could not be deleted. Try again.")
+    else:
         try:
             points = (await db.execute(
                 text("SELECT Points FROM ArkShopPlayers WHERE EosId = :eos FOR UPDATE"),
                 {"eos": eos_clean},
             )).first()
-            if points is not None:
+            for table, column in _PLAYER_ROWS:
                 await db.execute(
-                    text("DELETE FROM ArkShopPlayers WHERE EosId = :eos"),
-                    {"eos": eos_clean},
-                )
+                    text(f"DELETE FROM {table} WHERE {column} = :eos"), {"eos": eos_clean})
+            await db.commit()
+            db_row_removed = True
+            if points is not None:
                 shop_points_removed = int(points[0] or 0)
         except Exception as exc:                                   # noqa: BLE001
-            errors.append(f"DELETE ArkShopPlayers row failed: {type(exc).__name__}: {exc}")
+            await db.rollback()
+            errors.append(f"Player rows not deleted: {type(exc).__name__}: {exc}")
 
-    # The new survivor will have another name: with Login.BlockMultiCharacter
-    # on, the old registered name would kick it on every join.
-    try:
-        await db.execute(
-            text("UPDATE ARKM_players SET character_name = '' WHERE eos_id = :eos"),
-            {"eos": eos_clean},
-        )
-    except Exception as exc:                                       # noqa: BLE001
-        errors.append(f"Reset of ARKM_players.character_name failed: {type(exc).__name__}: {exc}")
+    if db_row_removed:
+        try:
+            account = await dc_store.get_by_eos_id(panel_db, eos_clean)
+            if account:
+                await dc_store.set_link(
+                    panel_db, discord_user_id=account["discord_user_id"], eos_id=None)
+        except Exception as exc:                                   # noqa: BLE001
+            await panel_db.rollback()
+            errors.append(f"Discord link not removed: {type(exc).__name__}: {exc}")
 
-    if delete_shop:
-        await audit_event(
-            panel_db, action="player.wipe_with_shop", username=admin["sub"],
-            detail=f"eos {eos_clean}: {len(deleted)} files, shop points {shop_points_removed}",
-            request=request)
+    await audit_event(
+        panel_db, action="player.delete", username=admin["sub"],
+        detail=f"eos {eos_clean}: {len(deleted)} files, rows deleted: {db_row_removed}, "
+               f"shop points: {shop_points_removed}",
+        request=request)
 
     return {
         "eos_id":          eos_clean,

@@ -28,13 +28,11 @@ interface Args {
   toast: ToastApi;
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   t: TFunction;
-  /** After a wipe: the backend may have deleted the Players row as well. */
+  /** After a wipe. rowRemoved is false when a file resisted: the player stays. */
   onWiped: (eosId: string, rowRemoved: boolean) => void;
-  /** Also delete the ArkShop row (points, kits), even with no file left. */
-  withShop?: boolean;
 }
 
-export function useCharacterWipe({ toast, confirm, t, onWiped, withShop = false }: Args) {
+export function useCharacterWipe({ toast, confirm, t, onWiped }: Args) {
   const [wipeOpen, setWipeOpen] = useState(false);
   const [wipePreview, setWipePreview] = useState<WipePreview | null>(null);
   const [wipeLoading, setWipeLoading] = useState(false);
@@ -73,11 +71,11 @@ export function useCharacterWipe({ toast, confirm, t, onWiped, withShop = false 
     if (!wipePreview) return;
     const ok = await confirm({
       title: t("players.wipe.confirmTitle"),
-      description: t(withShop ? "players.wipe.confirmBodyShop" : "players.wipe.confirmBody", {
+      description: t("players.wipe.confirmBody", {
         n: wipePreview.total_files,
         name: wipeTarget?.name || t("players.unknownPlayer"),
       }),
-      confirmLabel: t(withShop ? "players.wipe.confirmShop" : "players.wipe.confirm", { n: wipePreview.total_files }),
+      confirmLabel: t("players.wipe.confirm", { n: wipePreview.total_files }),
       tone: "danger",
       confirmText: t("players.wipe.confirmWord"),
     });
@@ -85,7 +83,7 @@ export function useCharacterWipe({ toast, confirm, t, onWiped, withShop = false 
     setWiping(true);
     try {
       // Wipe exactly the EOS whose files the operator just reviewed.
-      const res = await playersApi.deleteCharacterFiles(wipePreview.eos_id, withShop);
+      const res = await playersApi.deleteCharacterFiles(wipePreview.eos_id);
       toast.success(
         res.data.db_row_removed
           ? t("players.wipe.doneWithRow", { n: res.data.total_deleted })
@@ -107,7 +105,7 @@ export function useCharacterWipe({ toast, confirm, t, onWiped, withShop = false 
     }
   }
 
-  return { withShop, wipeOpen, wipePreview, wipeLoading, wiping, wipeTarget, openWipeModal, close, confirmWipe };
+  return { wipeOpen, wipePreview, wipeLoading, wiping, wipeTarget, openWipeModal, close, confirmWipe };
 }
 
 export type CharacterWipe = ReturnType<typeof useCharacterWipe>;

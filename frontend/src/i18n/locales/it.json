@@ -1310,7 +1310,7 @@
     "detail": {
       "spentLabel": "Spesi:",
       "banTooltip": "Banna giocatore",
-      "wipeTooltip": "Elimina personaggio cluster-wide (.arkprofile)",
+      "wipeTooltip": "Elimina il giocatore: file del personaggio e tutti i dati",
       "closeTooltip": "Chiudi il pannello del giocatore",
       "copyEos": "Copia l'EOS ID",
       "loadingTitle": "Giocatore",
@@ -1513,24 +1513,20 @@
         "delete": "Wipe fallito."
       },
       "done": "Eliminati {{n}} file personaggio sul cluster.",
-      "title": "Elimina personaggio cluster-wide",
-      "intro": "Verranno cancellati tutti i file `.arkprofile` di questo EOS dai SavedArks di ogni container.  Il giocatore al prossimo login spawn-erà come personaggio nuovo.  Viene eliminata anche la riga in `Players` (permessi); il saldo ArkShop resta.",
+      "title": "Elimina giocatore dal cluster",
+      "intro": "Verranno cancellati tutti i file `.arkprofile` di questo EOS dai SavedArks di ogni container e il giocatore sparirà dall'elenco: permessi, punti e kit ArkShop, profilo, tribù e collegamento Discord.  Ban e storico restano.  Se vuoi distruggere anche le sue tribù, mettile in purge prima: dopo non si risale più al giocatore.",
       "player": "Giocatore:",
       "scanning": "Scansiono i container…",
-      "noFiles": "Nessun file .arkprofile trovato per questo EOS.  Il personaggio è già pulito.",
+      "noFiles": "Nessun file .arkprofile trovato per questo EOS.  Si possono comunque cancellare i suoi dati.",
       "found": "{{n}} file da eliminare:",
       "deleting": "Elimino…",
-      "confirm": "Elimina {{n}} file",
-      "confirmTitle": "Cancellare il personaggio su tutto il cluster?",
-      "confirmBody": "Verranno cancellati {{n}} file .arkprofile di {{name}} da ogni container. L'operazione non è reversibile.",
-      "introShop": "Verranno cancellati tutti i file `.arkprofile` di questo EOS dai SavedArks di ogni container, la riga in `Players` (permessi) e la riga in `ArkShopPlayers` (punti e kit).  Se il giocatore rientra, riparte da zero.",
-      "confirmShop": "Elimina {{n}} file, permessi e punti shop",
-      "confirmBodyShop": "Verranno cancellati {{n}} file .arkprofile di {{name}}, i suoi permessi e la riga ArkShop con punti e kit. L'operazione non è reversibile.",
-      "doneShop": "Rimossa la riga ArkShop ({{points}} punti).",
+      "confirm": "Elimina il giocatore ({{n}} file)",
+      "confirmTitle": "Eliminare il giocatore da tutto il cluster?",
+      "confirmBody": "Verranno cancellati {{n}} file .arkprofile di {{name}} e tutti i suoi dati: permessi, punti e kit ArkShop, profilo, tribù e collegamento Discord. L'operazione non è reversibile.",
+      "doneShop": "Punti ArkShop cancellati: {{points}}.",
       "confirmWord": "WIPE",
-      "doneWithRow": "Cancellati {{n}} file del personaggio; rimossa anche la riga in Players.",
-      "previewErrors": "Alcuni container non sono stati analizzati",
-      "introV2": "Verranno cancellati tutti i file `.arkprofile` di questo EOS dai SavedArks di ogni container. Il giocatore al prossimo login spawnerà come personaggio nuovo. Viene rimossa anche la riga in `Players` (permessi, nome visualizzato): la ricrea il plugin Permissions al login successivo, con il gruppo di default. La riga in `ArkShopPlayers` (punti shop) resta."
+      "doneWithRow": "Giocatore eliminato: {{n}} file e tutti i suoi dati.",
+      "previewErrors": "Alcuni container non sono stati analizzati"
     },
     "discord": {
       "chipTitle": "Discord collegato — clicca per inviare un DM",
@@ -2942,7 +2938,7 @@
         "queued_one": "{{count}} tribù in coda per la purge.",
         "queued_other": "{{count}} tribù in coda per la purge."
       },
-      "wipeFilesOf": "Elimina i file del personaggio di {{user}}"
+      "wipeFilesOf": "Elimina il giocatore di {{user}}: file del personaggio e dati"
     },
     "common": {
       "eosShort": "EOS {{id}}…"

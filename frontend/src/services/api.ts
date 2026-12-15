@@ -699,10 +699,10 @@ export const playersApi = {
   /**
    * Wipe every .arkprofile for an EOS across the cluster (cluster-wide
    * character delete).  Destructive: the player respawns as a brand-new
-   * character on next login.  The matching Players row is removed too
-   * (`db_row_removed`); the ArkShopPlayers row only with `deleteShop`.
+   * character on next login.  When every file went, their rows (Players,
+   * ArkShop, profile, tribes) and Discord link go too (`db_row_removed`).
    */
-  deleteCharacterFiles: (eos_id: string, deleteShop = false) =>
+  deleteCharacterFiles: (eos_id: string) =>
     api.delete<{
       eos_id:          string;
       total_deleted:   number;
@@ -711,10 +711,7 @@ export const playersApi = {
       /** Points of the deleted ArkShopPlayers row; null when none was deleted. */
       shop_points_removed: number | null;
       errors:          string[];
-    }>(`/players/${eos_id}/character-files`, {
-      params: { delete_shop: deleteShop },
-      timeout: LIFECYCLE_TIMEOUT,
-    }),
+    }>(`/players/${eos_id}/character-files`, { timeout: LIFECYCLE_TIMEOUT }),
 
   /** Clear the cluster character name Login.BlockMultiCharacter checks. */
   resetRegisteredCharacter: (eos_id: string) =>

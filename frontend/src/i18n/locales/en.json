@@ -1310,7 +1310,7 @@
     "detail": {
       "spentLabel": "Spent:",
       "banTooltip": "Ban player",
-      "wipeTooltip": "Delete character cluster-wide (.arkprofile)",
+      "wipeTooltip": "Delete the player: character files and all data",
       "closeTooltip": "Close the player panel",
       "copyEos": "Copy the EOS ID",
       "loadingTitle": "Player",
@@ -1513,24 +1513,20 @@
         "delete": "Wipe failed."
       },
       "done": "Deleted {{n}} character files on the cluster.",
-      "title": "Delete character cluster-wide",
-      "intro": "All `.arkprofile` files for this EOS will be deleted from the SavedArks of every container.  On next login the player will spawn as a fresh character.  The `Players` row (permissions) is deleted as well; the ArkShop balance is kept.",
+      "title": "Delete player cluster-wide",
+      "intro": "All `.arkprofile` files for this EOS will be deleted from the SavedArks of every container, and the player leaves the list: permissions, ArkShop points and kits, profile, tribes and Discord link.  Bans and history are kept.  To destroy their tribes as well, queue them for purge first: afterwards nothing leads back to the player.",
       "player": "Player:",
       "scanning": "Scanning containers…",
-      "noFiles": "No .arkprofile files found for this EOS.  The character is already clean.",
+      "noFiles": "No .arkprofile files found for this EOS.  Their data can still be deleted.",
       "found": "{{n}} files to delete:",
       "deleting": "Deleting…",
-      "confirm": "Delete {{n}} files",
-      "confirmTitle": "Delete this character cluster-wide?",
-      "confirmBody": "{{n}} .arkprofile files of {{name}} will be deleted from every container. This cannot be undone.",
-      "introShop": "All `.arkprofile` files for this EOS will be deleted from the SavedArks of every container, with the `Players` row (permissions) and the `ArkShopPlayers` row (points and kits).  A player who comes back starts from scratch.",
-      "confirmShop": "Delete {{n}} files, permissions and shop points",
-      "confirmBodyShop": "{{n}} .arkprofile files of {{name}}, their permissions and the ArkShop row with points and kits will be deleted. This cannot be undone.",
-      "doneShop": "ArkShop row removed ({{points}} points).",
+      "confirm": "Delete the player ({{n}} files)",
+      "confirmTitle": "Delete this player cluster-wide?",
+      "confirmBody": "{{n}} .arkprofile files of {{name}} and all their data will be deleted: permissions, ArkShop points and kits, profile, tribes and Discord link. This cannot be undone.",
+      "doneShop": "ArkShop points deleted: {{points}}.",
       "confirmWord": "WIPE",
-      "doneWithRow": "Deleted {{n}} character files; the Players row was removed too.",
-      "previewErrors": "Some containers could not be scanned",
-      "introV2": "All `.arkprofile` files for this EOS will be deleted from the SavedArks of every container. On next login the player will spawn as a fresh character. The matching `Players` row (permissions, display name) is removed too and is recreated by the Permissions plugin at next login with the default group. The `ArkShopPlayers` row (shop points) is kept."
+      "doneWithRow": "Player deleted: {{n}} files and all their data.",
+      "previewErrors": "Some containers could not be scanned"
     },
     "discord": {
       "chipTitle": "Discord linked — click to DM",
@@ -2942,7 +2938,7 @@
         "queued_one": "{{count}} tribe queued for purge.",
         "queued_other": "{{count}} tribes queued for purge."
       },
-      "wipeFilesOf": "Delete the character files of {{user}}"
+      "wipeFilesOf": "Delete the player of {{user}}: character files and data"
     },
     "common": {
       "eosShort": "EOS {{id}}…"

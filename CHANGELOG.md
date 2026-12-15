@@ -7,6 +7,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.25.0] - 2026-12-15
+
+### Changed
+
+- **Deleting a character now deletes the player**, from the players page and
+  from the Discord accounts alike: with the `.arkprofile` files go the rows in
+  `Players`, `ArkShopPlayers`, `ARKM_players` and `ARKM_player_tribes`, and the
+  link from the Discord account. Bans, mutes and the market, order and event
+  history are kept. It works with no file left too.
+- The rows are deleted only when every file was: otherwise the player stays in
+  the list and the operation can be repeated.
+
 ## [4.24.2] - 2026-12-15
 
 ### Fixed
