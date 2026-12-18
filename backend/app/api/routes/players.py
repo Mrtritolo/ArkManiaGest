@@ -32,7 +32,7 @@ from app.db.models.ark import Player, ArkShopPlayer, PermissionGroup, TribePermi
 from app.core.store import get_machine_sync, get_containers_map_sync
 from app.ssh.manager import SSHManager
 from app.ssh.profile_parser import scan_and_match_profiles, scan_and_match_tribes
-from app.services.player_names import pick_profile_name
+from app.services.player_names import is_default_name, pick_profile_name
 from app.schemas.players import (
     PlayerFull, PlayerListItem, PlayerUpdate, PlayerPointsUpdate, PlayerPointsAdd,
     PermissionGroupRead, PermissionGroupUpdate, TribePermissionRead, PlayersStats,
@@ -634,7 +634,13 @@ async def get_player(player_id: int, db: AsyncSession = Depends(get_plugin_db)):
         tribe_name=tribe_name,
         tribe_id=tribe_id,
         last_login=last_login,
-        registered_character=(history_row[1] or None) if history_row else None,
+        # "Survivor" & co. were read mid-spawn by ARKM-Login before 6.2.3, which
+        # treats them as not registered: show them the same way.
+        registered_character=(
+            history_row[1]
+            if history_row and history_row[1] and not is_default_name(history_row[1])
+            else None
+        ),
     )
 
 

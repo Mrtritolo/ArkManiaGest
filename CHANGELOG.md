@@ -7,6 +7,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.26.1] - 2026-12-18
+
+### Fixed
+
+- **The player detail no longer shows "Survivor" as the registered character.**
+  ARKM-Login read the character name mid-spawn, when the game still shows its
+  default name, so most players were registered as "Survivor". A default name
+  now reads as not registered, as ARKM-Login 6.2.3 treats it.
+
 ## [4.26.0] - 2026-12-18
 
 ### Added
