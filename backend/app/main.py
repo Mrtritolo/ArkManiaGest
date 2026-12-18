@@ -157,9 +157,15 @@ async def lifespan(app: FastAPI):
     from app.services.native_watchdog import watchdog_loop
     watchdog_task = _asyncio.create_task(watchdog_loop())
 
+    # 8. Instance status refresh: keeps the status column in step with the
+    #    hosts when a server starts or stops outside the panel.
+    from app.services.status_poller import status_poll_loop
+    status_poll_task = _asyncio.create_task(status_poll_loop())
+
     yield
 
     # --- Shutdown ---
+    status_poll_task.cancel()
     watchdog_task.cancel()
     retention_task.cancel()
     from app.db.session import close_engine, close_plugin_engine

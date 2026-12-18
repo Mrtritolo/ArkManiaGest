@@ -622,6 +622,23 @@ async def _native_graceful_shutdown(
             pass
 
 
+def map_probe_state(state: str) -> Optional[str]:
+    """
+    Map a probe's output (``docker inspect`` state, or the same words from
+    :func:`app.ssh.windows_native.status_cmd`) to an instance status.
+
+    Anything unrecognised returns ``None``: the stored status is left alone.
+    """
+    state = state.strip().lower()
+    if state == "running":
+        return "running"
+    if state in ("exited", "created", "paused"):
+        return "stopped"
+    if state == "not-found":
+        return "missing"
+    return None
+
+
 async def exec_status_probe(
     db: AsyncSession,
     *,
@@ -663,19 +680,7 @@ async def exec_status_probe(
         timeout=120,
     )
 
-    docker_state = (result.stdout or "").strip().lower()
-    new_status: Optional[str]
-    if docker_state == "running":
-        new_status = "running"
-    elif docker_state in ("exited", "created"):
-        new_status = "stopped"
-    elif docker_state == "not-found":
-        new_status = "missing"
-    elif docker_state == "paused":
-        new_status = "stopped"
-    else:
-        new_status = None
-
+    new_status = map_probe_state(result.stdout or "")
     if new_status:
         await set_instance_status_async(db, instance["id"], new_status)
         await db.commit()

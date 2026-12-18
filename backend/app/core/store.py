@@ -726,9 +726,14 @@ async def set_instance_status_async(
     *,
     touch_started: bool = False,
     touch_stopped: bool = False,
+    only_if: Optional[str] = None,
 ) -> None:
     """
     Update the ``status`` column and the related lifecycle timestamps.
+
+    With *only_if* the row is changed only while its status is still that
+    value, so a background refresh never overwrites a lifecycle action that
+    started after it read the row.
 
     The ``last_status_at`` column always receives the current UTC time.
     Pass ``touch_started=True`` to also bump ``last_started_at`` (for the
@@ -742,8 +747,12 @@ async def set_instance_status_async(
         sets.append("last_started_at = :now")
     if touch_stopped:
         sets.append("last_stopped_at = :now")
+    where = "id = :iid"
+    if only_if is not None:
+        where += " AND status = :only_if"
+        params["only_if"] = only_if
     await db.execute(
-        text(f"UPDATE ARKM_server_instances SET {', '.join(sets)} WHERE id = :iid"),
+        text(f"UPDATE ARKM_server_instances SET {', '.join(sets)} WHERE {where}"),
         params,
     )
 

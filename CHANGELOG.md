@@ -7,6 +7,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [4.26.0] - 2026-12-18
+
+### Added
+
+- **Instance status follows the hosts on its own.** Every two minutes the panel
+  probes every active instance, one SSH session per machine, and updates the
+  status of the ones that changed. A server that came back without the panel
+  (host reboot, Docker or Windows service restart after a crash, POK-manager run
+  by hand) no longer stays "stopped" on the instances page, and the native
+  memory watchdog now sees it. Instances with an action in progress are skipped,
+  and an unreadable probe leaves the status as it was.
+
 ## [4.25.0] - 2026-12-15
 
 ### Changed
